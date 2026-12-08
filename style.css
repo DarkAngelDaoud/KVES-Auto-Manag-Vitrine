@@ -85,3 +85,5 @@ footer a{color:var(--navy)}
 @media (prefers-reduced-motion:reduce){.sc,.sc *{animation:none!important;transition:none!important}.sc.on .gauge i{width:72%}.sc.on .bars i{height:var(--h)}.sc .rise,.sc .stamp,.sc .chips span{opacity:1}.dprog.run i{animation:none;width:100%}}
 .ex2{text-align:center;color:#b7cfe0;font-size:13px;margin:14px 0 0}
 .dt[hidden]{display:none}
+
+.vid{background:#0b1a28;padding:40px 20px 30px;text-align:center}.vid h2{color:#fff}.vid video{display:block;width:100%;max-width:900px;height:auto;margin:0 auto;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.5);background:#000}

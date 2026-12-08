@@ -24,6 +24,6 @@ PAGE VITRINE AUTO MANAG KVES + COMPTEUR DE VISITES (GoatCounter)
 Limites : le compteur voit la page vitrine, pas l'intérieur de l'application (volontairement : elle reste hors ligne, sans suivi). Les bloqueurs de publicité peuvent masquer une partie des visites.
 
 MISE A JOUR : presentation animee
-- Nouveau fichier anim.js (a deposer a la racine du depot avec index.html et style.css).
+- Nouveau dossier video/ (presentation.mp4 + poster.jpg) et fichier anim.js (a deposer a la racine du depot avec index.html et style.css).
 - index.html et style.css sont remplaces par les nouvelles versions.
 - Rien d'autre a configurer : meme compteur GoatCounter, meme CSP.
