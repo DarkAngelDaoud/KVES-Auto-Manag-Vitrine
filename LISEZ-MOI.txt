@@ -1,0 +1,24 @@
+PAGE VITRINE AUTO MANAG KVES + COMPTEUR DE VISITES (GoatCounter)
+
+1. Créer le compteur (5 min, gratuit)
+   - Va sur https://www.goatcounter.com et clique « Sign up ».
+   - Choisis un « Site code », par exemple kves-automanag. Ton tableau de bord sera https://kves-automanag.goatcounter.com
+   - Réglage > Site : coche « Allow adding data from...» seulement si demandé ; coche « Public » si tu veux partager les chiffres.
+2. Mettre ton code dans la page
+   - Ouvre index.html, remplace kvesservicisesandtech par ton site code (une seule occurrence, tout en bas).
+3. Publier sur GitHub Pages
+   - Crée un nouveau dépôt public (ex. KVES-Vitrine), envoie ces fichiers, puis Settings > Pages > Deploy from a branch > main / root.
+   - Adresse : https://darkangeldaoud.github.io/KVES-Vitrine/
+4. Liens à utiliser (un lien par canal : c'est comme ça que tu sais D'OÙ viennent les visites)
+   Ajoute ?ref=NOM à l'adresse :
+   - Lien en bio TikTok : .../KVES-Vitrine/?ref=tiktok-bio
+   - Instagram : ?ref=instagram-bio
+   - Facebook : ?ref=facebook
+   - WhatsApp : ?ref=whatsapp
+   - Vidéo FR : ?ref=video-fr   Vidéo darija : ?ref=video-darija
+   - QR code imprimé / affiché : ?ref=qr
+   GoatCounter classe automatiquement ces valeurs dans « Referrers ».
+5. Ce que tu verras (tableau de bord dynamique GoatCounter)
+   Visites, visiteurs uniques, pages, pays, villes approximatives, appareils, navigateurs, provenance (ref).
+   Il n'identifie pas les personnes : pas de cookie, pas d'adresse IP stockée en clair.
+Limites : le compteur voit la page vitrine, pas l'intérieur de l'application (volontairement : elle reste hors ligne, sans suivi). Les bloqueurs de publicité peuvent masquer une partie des visites.
