@@ -1,0 +1,35 @@
+'use strict';
+(async()=>{
+const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg';
+const el=(t,a={},tx)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(tx!=null)e.textContent=tx;return e};
+const h=(t,c,tx)=>{const e=document.createElement(t);if(c)e.className=c;if(tx!=null)e.textContent=tx;return e};
+const fr=n=>Number(n||0).toLocaleString('fr-FR');
+let D;try{D=await (await fetch('data.json?'+Date.now())).json()}catch(e){D=null}
+if(!D||!D.updated){$('#maj').textContent="En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";return}
+$('#maj').textContent='Mis à jour le '+new Date(D.updated).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Africa/Casablanca'});
+const SITES=[['all','Tout'],['auto','Auto-Manag'],['cm','Coach-Mass']],RANGES=[[7,'7 jours'],[30,'30 jours'],[90,'90 jours']];
+const match=(p,s)=>s==='all'||(s==='auto'&&/auto-manag/i.test(p))||(s==='cm'&&/coach-mass/i.test(p));
+let site='all',range=30;
+function perDay(s){const m={};(D.hits||[]).forEach(x=>{if(x.event||!match(x.path||'',s))return;(x.stats||[]).forEach(d=>{m[d.day]=(m[d.day]||0)+(d.daily||0)})});return m}
+const iso=d=>d.toISOString().slice(0,10);
+function days(n){const out=[],end=new Date(D.updated);for(let i=n-1;i>=0;i--){const d=new Date(end);d.setUTCDate(d.getUTCDate()-i);out.push(iso(d))}return out}
+function seg(box,items,cur,on){box.replaceChildren();items.forEach(([v,l])=>{const b=h('button','',l);b.type='button';b.setAttribute('aria-pressed',String(v===cur));b.onclick=()=>{on(v)};box.appendChild(b)})}
+function draw(){
+ seg($('#sites'),SITES,site,v=>{site=v;draw()});seg($('#range'),RANGES,range,v=>{range=v;draw()});
+ const m=perDay(site),ds=days(range),vals=ds.map(d=>m[d]||0),sum=a=>a.reduce((x,y)=>x+y,0);
+ const k=$('#kpis');k.replaceChildren();
+ [[fr(sum(vals)),'visites sur '+range+' jours'],[fr(vals[vals.length-1]),"aujourd'hui (UTC)"],[fr(sum(vals.slice(-7))),'7 derniers jours'],[fr(Math.round(sum(vals)/range*10)/10),'moyenne par jour']].forEach(([a,b])=>{const c=h('div','kpi');c.appendChild(h('b','',a));c.appendChild(h('span','',b));k.appendChild(c)});
+ // courbe
+ const W=900,H=260,P={l:36,r:8,t:10,b:26},mx=Math.max(1,...vals),bw=(W-P.l-P.r)/ds.length,svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Visites par jour'});
+ for(let i=0;i<=4;i++){const y=P.t+(H-P.t-P.b)*i/4;svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'gl'}));svg.appendChild(el('text',{x:P.l-6,y:y+4,'text-anchor':'end',class:'ax'},fr(Math.round(mx*(4-i)/4))))}
+ ds.forEach((d,i)=>{const hh=(H-P.t-P.b)*vals[i]/mx,x=P.l+i*bw+bw*0.12,r=el('rect',{x,y:H-P.b-hh,width:Math.max(1,bw*0.76),height:Math.max(vals[i]?1:0,hh),rx:2,class:'bar'+(i===ds.length-1?' last':'')});r.appendChild(el('title',{},new Date(d+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+' : '+fr(vals[i])));svg.appendChild(r)});
+ const step=Math.ceil(ds.length/7);ds.forEach((d,i)=>{if(i%step===0||i===ds.length-1)svg.appendChild(el('text',{x:P.l+i*bw+bw/2,y:H-8,'text-anchor':'middle',class:'ax'},new Date(d+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'})))});
+ $('#chart').replaceChildren(svg);
+}
+const LISTS=[['toprefs','Provenances (liens, QR, réseaux)'],['locations','Pays'],['sizes','Appareils (taille d’écran)'],['systems','Systèmes'],['browsers','Navigateurs'],['languages','Langues'],['campaigns','Campagnes']];
+function lists(){const g=$('#lists');g.replaceChildren();LISTS.forEach(([key,title])=>{const a=(D[key]||[]).filter(x=>x.count>0);if(key==='campaigns'&&!a.length)return;const c=h('section','card');c.appendChild(h('h2','',title));
+ if(!a.length){c.appendChild(h('p','empty','Pas encore de données.'))}
+ else{const mx=Math.max(...a.map(x=>x.count));a.slice(0,10).forEach(x=>{const r=h('div','row');r.appendChild(h('span','',x.name||(key==='toprefs'?'Accès direct':'Inconnu')));r.appendChild(h('span','n',fr(x.count)));const s=el('svg',{viewBox:'0 0 100 6',preserveAspectRatio:'none','aria-hidden':'true'});s.appendChild(el('rect',{width:100,height:6,class:'bk'}));s.appendChild(el('rect',{width:Math.max(1,x.count/mx*100),height:6,class:'fg'}));r.appendChild(s);c.appendChild(r)})}
+ g.appendChild(c)})}
+draw();lists();
+})();

@@ -1,0 +1,30 @@
+:root{--navy:#054571;--dark:#04304f;--green:#18B169;--bg:#F4F7FA;--text:#13202D;--mute:#4F6172;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1a28;--text:#e8f0f6;--mute:#9fb6c8;--card:#12273a}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+.top{background:linear-gradient(160deg,#0a5d8f,var(--dark));color:#fff;padding:28px 20px 22px;text-align:center}
+.top h1{margin:0 0 4px;font-size:28px}.top .mute{color:#cfe3f1;margin:0}
+main{max-width:1000px;margin:0 auto;padding:20px}
+.mute{color:var(--mute);font-size:14px}.foot{text-align:center;margin-top:26px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;margin-bottom:18px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:2px solid var(--navy);background:transparent;color:var(--text);border-radius:999px;padding:7px 16px;font-weight:700;font-size:14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#04301d}
+.seg button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px}
+.kpi{background:var(--card);border-radius:18px;padding:16px 18px;box-shadow:0 6px 20px rgba(5,69,113,.1)}
+.kpi b{display:block;font-size:34px;color:var(--navy);line-height:1.1}
+@media (prefers-color-scheme:dark){.kpi b{color:var(--green)}}
+.kpi span{font-size:14px;color:var(--mute)}
+.card{background:var(--card);border-radius:18px;padding:16px 18px 10px;box-shadow:0 6px 20px rgba(5,69,113,.1);margin-bottom:18px}
+.card h2{margin:0 0 10px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px}
+.row{display:grid;grid-template-columns:1fr auto;column-gap:10px;font-size:14px;margin-bottom:9px}
+.row .n{font-weight:700}.row svg{grid-column:1/3;display:block;width:100%;height:6px;margin-top:3px}
+.row .bk{fill:rgba(128,150,170,.25)}.row .fg{fill:var(--green)}
+.empty{color:var(--mute);font-size:14px;padding:6px 0 12px}
+#chart svg{width:100%;height:auto;display:block}
+#chart .bar{fill:var(--green)}#chart .bar.last{fill:var(--navy)}
+@media (prefers-color-scheme:dark){#chart .bar.last{fill:#fff}}
+#chart .ax{fill:var(--mute);font-size:11px}#chart .gl{stroke:rgba(128,150,170,.3);stroke-width:1}
+.bar{animation:g .6s both}@keyframes g{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.bar{animation:none}}
