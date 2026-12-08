@@ -87,3 +87,5 @@ footer a{color:var(--navy)}
 .dt[hidden]{display:none}
 
 .vid{background:#0b1a28;padding:40px 20px 30px;text-align:center}.vid h2{color:#fff}.vid video{display:block;width:100%;max-width:900px;height:auto;margin:0 auto;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.5);background:#000}
+
+footer .kves{display:inline-block;margin:0 0 14px}footer .kves img{display:block;width:min(240px,70vw);height:auto}
