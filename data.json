@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08T19:26:02Z",
+  "updated": "2026-12-08T19:55:45Z",
   "from": "2026-09-09T00:00:00Z",
   "total": 9,
   "hits": [
@@ -387,7 +387,40 @@
           "name": "test-telephone",
           "count": 1
         }
-      ]
+      ],
+      "lists": {
+        "locations": [],
+        "sizes": [
+          {
+            "id": "phone",
+            "name": "",
+            "count": 0
+          },
+          {
+            "id": "tablet",
+            "name": "",
+            "count": 0
+          },
+          {
+            "id": "desktop",
+            "name": "",
+            "count": 0
+          },
+          {
+            "id": "desktophd",
+            "name": "",
+            "count": 0
+          },
+          {
+            "id": "unknown",
+            "name": "",
+            "count": 0
+          }
+        ],
+        "systems": [],
+        "browsers": [],
+        "languages": []
+      }
     },
     {
       "path": "/KVES-Coach-Mass-Vitrine",
@@ -765,7 +798,40 @@
           "name": "",
           "count": 3
         }
-      ]
+      ],
+      "lists": {
+        "locations": [],
+        "sizes": [
+          {
+            "id": "phone",
+            "name": "",
+            "count": 0
+          },
+          {
+            "id": "tablet",
+            "name": "",
+            "count": 0
+          },
+          {
+            "id": "desktop",
+            "name": "",
+            "count": 0
+          },
+          {
+            "id": "desktophd",
+            "name": "",
+            "count": 0
+          },
+          {
+            "id": "unknown",
+            "name": "",
+            "count": 0
+          }
+        ],
+        "systems": [],
+        "browsers": [],
+        "languages": []
+      }
     }
   ],
   "toprefs": [
