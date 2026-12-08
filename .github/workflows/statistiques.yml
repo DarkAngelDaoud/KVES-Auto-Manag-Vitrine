@@ -27,15 +27,21 @@ jobs:
           B="https://kvesservicisesandtech.goatcounter.com/api/v0"
           S=$(date -u -d '90 days ago' +%Y-%m-%dT00:00:00Z)
           E=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          get() { curl -sS --fail --retry 3 -H "Authorization: Bearer $GC_TOKEN" -H "Content-Type: application/json" "$B/$1"; sleep 0.6; }
-          TOTAL=$(get "stats/total?start=$S&end=$E" | jq '.total')
-          HITS=$(get "stats/hits?start=$S&end=$E&limit=100" | jq '[.hits[] | {path, path_id, event, count, stats: [.stats[] | {day, daily}]}]')
+          get() {
+            code=$(curl -sS -o resp.json -w '%{http_code}' -H "Authorization: Bearer $GC_TOKEN" -H "Content-Type: application/json" "$B/$1" || echo 000)
+            sleep 0.6
+            if [ "$code" != "200" ]; then echo "ERREUR $code sur : /$1" >&2; head -c 300 resp.json >&2; echo >&2; echo '{}'; return 0; fi
+            cat resp.json
+          }
+          TOTAL=$(get "stats/total?start=$S&end=$E" | jq '.total // 0')
+          HITS=$(get "stats/hits?start=$S&end=$E&limit=100" | jq '[(.hits // [])[] | {path, path_id, event, count, stats: [(.stats // [])[] | {day, daily}]}]')
           jq -n --arg updated "$E" --arg from "$S" --argjson total "$TOTAL" --argjson hits "$HITS" '{updated:$updated, from:$from, total:$total, hits:$hits}' > data.tmp.json
           for p in toprefs locations sizes systems browsers languages campaigns; do
-            LIST=$(get "stats/$p?start=$S&end=$E&limit=100" | jq '[.stats[] | {id, name, count}]')
+            LIST=$(get "stats/$p?start=$S&end=$E&limit=100" | jq '[(.stats // [])[] | {id, name, count}]')
             jq --argjson l "$LIST" --arg p "$p" '. + {($p): $l}' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
           done
           mv data.tmp.json data.json
+          rm -f resp.json
           jq '{updated, total, chemins: (.hits|length)}' data.json
 
       - name: Enregistrer le fichier data.json
