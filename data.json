@@ -1,7 +1,7 @@
 {
-  "updated": "2026-12-08T19:02:18Z",
+  "updated": "2026-12-08T19:26:02Z",
   "from": "2026-09-09T00:00:00Z",
-  "total": 8,
+  "total": 9,
   "hits": [
     {
       "path": "/KVES-Auto-Manag-Vitrine",
@@ -373,13 +373,27 @@
           "day": "2026-12-08",
           "daily": 6
         }
+      ],
+      "refs": [
+        {
+          "name": "",
+          "count": 4
+        },
+        {
+          "name": "test-claude",
+          "count": 1
+        },
+        {
+          "name": "test-telephone",
+          "count": 1
+        }
       ]
     },
     {
       "path": "/KVES-Coach-Mass-Vitrine",
       "path_id": 133491785,
       "event": false,
-      "count": 2,
+      "count": 3,
       "stats": [
         {
           "day": "2026-09-09",
@@ -743,7 +757,13 @@
         },
         {
           "day": "2026-12-08",
-          "daily": 2
+          "daily": 3
+        }
+      ],
+      "refs": [
+        {
+          "name": "",
+          "count": 3
         }
       ]
     }
@@ -752,7 +772,7 @@
     {
       "id": null,
       "name": "",
-      "count": 6
+      "count": 7
     },
     {
       "id": "test-claude",
@@ -769,7 +789,7 @@
     {
       "id": "MA",
       "name": "Morocco",
-      "count": 3
+      "count": 4
     },
     {
       "id": "AD",
@@ -801,7 +821,7 @@
     {
       "id": "phone",
       "name": "",
-      "count": 2
+      "count": 3
     },
     {
       "id": "tablet",
@@ -833,7 +853,7 @@
     {
       "id": "Android",
       "name": "Android",
-      "count": 1
+      "count": 2
     },
     {
       "id": "iOS",
@@ -855,7 +875,7 @@
     {
       "id": "Chrome",
       "name": "Chrome",
-      "count": 7
+      "count": 8
     },
     {
       "id": "Safari",
@@ -870,13 +890,13 @@
       "count": 6
     },
     {
-      "id": "eng",
-      "name": "English",
-      "count": 1
-    },
-    {
       "id": "fra",
       "name": "French",
+      "count": 2
+    },
+    {
+      "id": "eng",
+      "name": "English",
       "count": 1
     }
   ],
