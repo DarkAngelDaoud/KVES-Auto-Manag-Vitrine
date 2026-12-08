@@ -42,9 +42,8 @@ jobs:
           done
           # listes par vitrine (pays, appareils, systèmes, navigateurs, langues)
           for id in $(jq -r '.hits[] | select(.event|not) | .path_id' data.tmp.json); do
-            PATHNAME=$(jq -r --argjson id "$id" '.hits[] | select(.path_id==$id) | .path' data.tmp.json)
             for p in locations sizes systems browsers languages; do
-              LIST=$(get "stats/$p?start=$S&end=$E&limit=100&path_by_name=true&include_paths=$(jq -rn --arg v "$PATHNAME" '$v|@uri')" | jq '[(.stats // [])[] | {id, name, count}]')
+              LIST=$(get "stats/$p?start=$S&end=$E&limit=100&include_paths=$id" | jq '[(.stats // [])[] | {id, name, count}]')
               jq --argjson l "$LIST" --arg p "$p" --argjson id "$id" '(.hits[] | select(.path_id==$id)).lists[$p] = $l' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
             done
           done
@@ -55,17 +54,6 @@ jobs:
           mv data.tmp.json data.json
           rm -f resp.json
           jq '{updated, total, chemins: (.hits|length)}' data.json
-
-      - name: Diagnostic filtre par page (temporaire)
-        env:
-          GC_TOKEN: ${{ secrets.GOATCOUNTER_TOKEN }}
-        run: |
-          B="https://kvesservicisesandtech.goatcounter.com/api/v0"; S=$(date -u -d '90 days ago' +%Y-%m-%dT00:00:00Z); E=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          ID=$(jq -r '[.hits[]|select(.event|not)][0].path_id' data.json); NM=$(jq -r '[.hits[]|select(.event|not)][0].path' data.json)
-          echo "id=$ID nom=$NM"
-          for v in "include_paths=$ID" "include_paths[]=$ID" "include_paths=$ID&path_by_name=false" "include_paths=%2F${NM#/}&path_by_name=true" "include_paths=$NM&path_by_name=true" "include_paths[]=$NM&path_by_name=true" "include_paths=${NM}/&path_by_name=true"; do
-            n=$(curl -s -H "Authorization: Bearer $GC_TOKEN" "$B/stats/locations?start=$S&end=$E&limit=100&$v" | jq '[(.stats//[])[]|.count]|add // 0'); echo "variante [$v] => $n"; sleep 0.6
-          done
 
       - name: Enregistrer le fichier data.json
         run: |
