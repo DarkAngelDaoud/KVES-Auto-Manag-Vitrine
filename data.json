@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08T19:57:44Z",
+  "updated": "2026-12-08T19:59:22Z",
   "from": "2026-09-09T00:00:00Z",
   "total": 9,
   "hits": [
@@ -389,12 +389,38 @@
         }
       ],
       "lists": {
-        "locations": [],
+        "locations": [
+          {
+            "id": "MA",
+            "name": "Morocco",
+            "count": 2
+          },
+          {
+            "id": "DE",
+            "name": "Germany",
+            "count": 1
+          },
+          {
+            "id": "GL",
+            "name": "Greenland",
+            "count": 1
+          },
+          {
+            "id": "NL",
+            "name": "Netherlands",
+            "count": 1
+          },
+          {
+            "id": "PL",
+            "name": "Poland",
+            "count": 1
+          }
+        ],
         "sizes": [
           {
             "id": "phone",
             "name": "",
-            "count": 0
+            "count": 2
           },
           {
             "id": "tablet",
@@ -404,7 +430,7 @@
           {
             "id": "desktop",
             "name": "",
-            "count": 0
+            "count": 4
           },
           {
             "id": "desktophd",
@@ -417,9 +443,52 @@
             "count": 0
           }
         ],
-        "systems": [],
-        "browsers": [],
-        "languages": []
+        "systems": [
+          {
+            "id": "Windows",
+            "name": "Windows",
+            "count": 2
+          },
+          {
+            "id": "Android",
+            "name": "Android",
+            "count": 1
+          },
+          {
+            "id": "iOS",
+            "name": "iOS",
+            "count": 1
+          },
+          {
+            "id": "Linux",
+            "name": "Linux",
+            "count": 1
+          },
+          {
+            "id": "macOS",
+            "name": "macOS",
+            "count": 1
+          }
+        ],
+        "browsers": [
+          {
+            "id": "Chrome",
+            "name": "Chrome",
+            "count": 5
+          },
+          {
+            "id": "Safari",
+            "name": "Safari",
+            "count": 1
+          }
+        ],
+        "languages": [
+          {
+            "id": "(unknown)",
+            "name": "(unknown)",
+            "count": 6
+          }
+        ]
       }
     },
     {
@@ -800,12 +869,23 @@
         }
       ],
       "lists": {
-        "locations": [],
+        "locations": [
+          {
+            "id": "MA",
+            "name": "Morocco",
+            "count": 2
+          },
+          {
+            "id": "AD",
+            "name": "Andorra",
+            "count": 1
+          }
+        ],
         "sizes": [
           {
             "id": "phone",
             "name": "",
-            "count": 0
+            "count": 1
           },
           {
             "id": "tablet",
@@ -815,7 +895,7 @@
           {
             "id": "desktop",
             "name": "",
-            "count": 0
+            "count": 2
           },
           {
             "id": "desktophd",
@@ -828,9 +908,37 @@
             "count": 0
           }
         ],
-        "systems": [],
-        "browsers": [],
-        "languages": []
+        "systems": [
+          {
+            "id": "Windows",
+            "name": "Windows",
+            "count": 2
+          },
+          {
+            "id": "Android",
+            "name": "Android",
+            "count": 1
+          }
+        ],
+        "browsers": [
+          {
+            "id": "Chrome",
+            "name": "Chrome",
+            "count": 3
+          }
+        ],
+        "languages": [
+          {
+            "id": "fra",
+            "name": "French",
+            "count": 2
+          },
+          {
+            "id": "eng",
+            "name": "English",
+            "count": 1
+          }
+        ]
       }
     }
   ],
