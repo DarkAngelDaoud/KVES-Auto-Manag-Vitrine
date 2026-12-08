@@ -40,6 +40,14 @@ jobs:
             REFS=$(get "stats/hits/$id?start=$S&end=$E&limit=100" | jq '[(.refs // [])[] | {name, count}]')
             jq --argjson r "$REFS" --argjson id "$id" '(.hits[] | select(.path_id==$id)).refs = $r' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
           done
+          # listes par vitrine (pays, appareils, systèmes, navigateurs, langues)
+          for id in $(jq -r '.hits[] | select(.event|not) | .path_id' data.tmp.json); do
+            PATHNAME=$(jq -r --argjson id "$id" '.hits[] | select(.path_id==$id) | .path' data.tmp.json)
+            for p in locations sizes systems browsers languages; do
+              LIST=$(get "stats/$p?start=$S&end=$E&limit=100&path_by_name=true&include_paths=$(jq -rn --arg v "$PATHNAME" '$v|@uri')" | jq '[(.stats // [])[] | {id, name, count}]')
+              jq --argjson l "$LIST" --arg p "$p" --argjson id "$id" '(.hits[] | select(.path_id==$id)).lists[$p] = $l' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
+            done
+          done
           for p in toprefs locations sizes systems browsers languages campaigns; do
             LIST=$(get "stats/$p?start=$S&end=$E&limit=100" | jq '[(.stats // [])[] | {id, name, count}]')
             jq --argjson l "$LIST" --arg p "$p" '. + {($p): $l}' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
