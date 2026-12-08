@@ -15,7 +15,7 @@ const iso=d=>d.toISOString().slice(0,10);
 function days(n){const out=[],end=new Date(D.updated);for(let i=n-1;i>=0;i--){const d=new Date(end);d.setUTCDate(d.getUTCDate()-i);out.push(iso(d))}return out}
 function seg(box,items,cur,on){box.replaceChildren();items.forEach(([v,l])=>{const b=h('button','',l);b.type='button';b.setAttribute('aria-pressed',String(v===cur));b.onclick=()=>{on(v)};box.appendChild(b)})}
 function draw(){
- seg($('#sites'),SITES,site,v=>{site=v;draw()});seg($('#range'),RANGES,range,v=>{range=v;draw()});
+ lists();seg($('#sites'),SITES,site,v=>{site=v;draw()});seg($('#range'),RANGES,range,v=>{range=v;draw()});
  const m=perDay(site),ds=days(range),vals=ds.map(d=>m[d]||0),sum=a=>a.reduce((x,y)=>x+y,0);
  const k=$('#kpis');k.replaceChildren();
  [[fr(sum(vals)),'visites sur '+range+' jours'],[fr(vals[vals.length-1]),"aujourd'hui (UTC)"],[fr(sum(vals.slice(-7))),'7 derniers jours'],[fr(Math.round(sum(vals)/range*10)/10),'moyenne par jour']].forEach(([a,b])=>{const c=h('div','kpi');c.appendChild(h('b','',a));c.appendChild(h('span','',b));k.appendChild(c)});
@@ -32,9 +32,16 @@ let RG=null;try{RG=new Intl.DisplayNames(['fr'],{type:'region'})}catch(e){}
 function lab(k,x){if(k==='sizes')return SZ[x.id]||x.name||x.id||'Inconnu';if(k==='languages')return LG[x.name]||x.name||'Inconnue';
  if(k==='locations'){let r=null;try{r=RG&&x.id&&RG.of(String(x.id).toUpperCase())}catch(e){}return r&&r!==String(x.id).toUpperCase()?r:(x.name||'Inconnu')}
  return x.name||(k==='toprefs'?'Accès direct':'Inconnu')}
-function lists(){const g=$('#lists');g.replaceChildren();LISTS.forEach(([key,title])=>{const a=(D[key]||[]).filter(x=>x.count>0);if(key==='campaigns'&&!a.length)return;const c=h('section','card');c.appendChild(h('h2','',title));
+const CAN=[['tiktok-bio','TikTok (bio)'],['instagram-bio','Instagram (bio)'],['facebook','Facebook'],['whatsapp','WhatsApp'],['video-fr','Vidéo en français'],['video-darija','Vidéo en darija'],['qr','QR code'],['app','Application']];
+function canaux(){const m={},o={};let dir=0;(D.hits||[]).forEach(x=>{if(x.event||!match(x.path||'',site))return;(x.refs||[]).forEach(r=>{const n=(r.name||'').trim().toLowerCase();if(!n)dir+=r.count;else if(CAN.some(c=>c[0]===n))m[n]=(m[n]||0)+r.count;else o[r.name]=(o[r.name]||0)+r.count})});
+ const rows=CAN.map(([k,l])=>({name:l,count:m[k]||0}));const oth=Object.values(o).reduce((a,b)=>a+b,0);rows.push({name:'Accès direct',count:dir},{name:'Autres liens',count:oth});return rows}
+function lists(){const g=$('#lists');g.replaceChildren();
+ {const c=h('section','card wide');c.appendChild(h('h2','','Canaux de diffusion ('+(SITES.find(s=>s[0]===site)[1])+')'));const a=canaux(),mx=Math.max(1,...a.map(x=>x.count));
+  a.forEach(x=>{const r=h('div','row');r.appendChild(h('span','',x.name));r.appendChild(h('span','n',fr(x.count)));const s=el('svg',{viewBox:'0 0 100 6',preserveAspectRatio:'none','aria-hidden':'true'});s.appendChild(el('rect',{width:100,height:6,class:'bk'}));s.appendChild(el('rect',{width:x.count?Math.max(1,x.count/mx*100):0,height:6,class:'fg'}));r.appendChild(s);c.appendChild(r)});
+  c.appendChild(h('p','mute','Un lien par canal : ajoute ?ref=tiktok-bio, ?ref=whatsapp, ?ref=qr… à l’adresse de la vitrine.'));g.appendChild(c)}
+ LISTS.forEach(([key,title])=>{const a=(D[key]||[]).filter(x=>x.count>0);if(key==='campaigns'&&!a.length)return;const c=h('section','card');c.appendChild(h('h2','',title));
  if(!a.length){c.appendChild(h('p','empty','Pas encore de données.'))}
  else{const mx=Math.max(...a.map(x=>x.count));a.slice(0,10).forEach(x=>{const r=h('div','row');r.appendChild(h('span','',lab(key,x)));r.appendChild(h('span','n',fr(x.count)));const s=el('svg',{viewBox:'0 0 100 6',preserveAspectRatio:'none','aria-hidden':'true'});s.appendChild(el('rect',{width:100,height:6,class:'bk'}));s.appendChild(el('rect',{width:Math.max(1,x.count/mx*100),height:6,class:'fg'}));r.appendChild(s);c.appendChild(r)})}
  g.appendChild(c)})}
-draw();lists();
+draw();
 })();

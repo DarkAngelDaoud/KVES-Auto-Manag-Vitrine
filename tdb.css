@@ -28,3 +28,5 @@ main{max-width:1000px;margin:0 auto;padding:20px}
 #chart .ax{fill:var(--mute);font-size:11px}#chart .gl{stroke:rgba(128,150,170,.3);stroke-width:1}
 .bar{animation:g .6s both}@keyframes g{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.bar{animation:none}}
+
+.card.wide{grid-column:1/-1}.card .mute{margin:6px 0 8px}

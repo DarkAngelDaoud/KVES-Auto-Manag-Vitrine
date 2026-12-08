@@ -36,6 +36,10 @@ jobs:
           TOTAL=$(get "stats/total?start=$S&end=$E" | jq '.total // 0')
           HITS=$(get "stats/hits?start=$S&end=$E&limit=100" | jq '[(.hits // [])[] | {path, path_id, event, count, stats: [(.stats // [])[] | {day, daily}]}]')
           jq -n --arg updated "$E" --arg from "$S" --argjson total "$TOTAL" --argjson hits "$HITS" '{updated:$updated, from:$from, total:$total, hits:$hits}' > data.tmp.json
+          for id in $(jq -r '.hits[] | select(.event|not) | .path_id' data.tmp.json); do
+            REFS=$(get "stats/hits/$id?start=$S&end=$E&limit=100" | jq '[(.refs // [])[] | {name, count}]')
+            jq --argjson r "$REFS" --argjson id "$id" '(.hits[] | select(.path_id==$id)).refs = $r' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
+          done
           for p in toprefs locations sizes systems browsers languages campaigns; do
             LIST=$(get "stats/$p?start=$S&end=$E&limit=100" | jq '[(.stats // [])[] | {id, name, count}]')
             jq --argjson l "$LIST" --arg p "$p" '. + {($p): $l}' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
