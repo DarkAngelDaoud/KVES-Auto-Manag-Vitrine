@@ -20,7 +20,7 @@ function draw(){
  const k=$('#kpis');k.replaceChildren();
  [[fr(sum(vals)),'visites sur '+range+' jours'],[fr(vals[vals.length-1]),"aujourd'hui (UTC)"],[fr(sum(vals.slice(-7))),'7 derniers jours'],[fr(Math.round(sum(vals)/range*10)/10),'moyenne par jour']].forEach(([a,b])=>{const c=h('div','kpi');c.appendChild(h('b','',a));c.appendChild(h('span','',b));k.appendChild(c)});
  // courbe
- const W=900,H=260,P={l:36,r:8,t:10,b:26},mx=Math.max(1,...vals),bw=(W-P.l-P.r)/ds.length,svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Visites par jour'});
+ const W=900,H=260,P={l:36,r:8,t:10,b:26},mx=Math.max(4,...vals),bw=(W-P.l-P.r)/ds.length,svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Visites par jour'});
  for(let i=0;i<=4;i++){const y=P.t+(H-P.t-P.b)*i/4;svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'gl'}));svg.appendChild(el('text',{x:P.l-6,y:y+4,'text-anchor':'end',class:'ax'},fr(Math.round(mx*(4-i)/4))))}
  ds.forEach((d,i)=>{const hh=(H-P.t-P.b)*vals[i]/mx,x=P.l+i*bw+bw*0.12,r=el('rect',{x,y:H-P.b-hh,width:Math.max(1,bw*0.76),height:Math.max(vals[i]?1:0,hh),rx:2,class:'bar'+(i===ds.length-1?' last':'')});r.appendChild(el('title',{},new Date(d+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+' : '+fr(vals[i])));svg.appendChild(r)});
  const step=Math.ceil(ds.length/7);ds.forEach((d,i)=>{if(i%step===0||i===ds.length-1)svg.appendChild(el('text',{x:P.l+i*bw+bw/2,y:H-8,'text-anchor':'middle',class:'ax'},new Date(d+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'})))});
