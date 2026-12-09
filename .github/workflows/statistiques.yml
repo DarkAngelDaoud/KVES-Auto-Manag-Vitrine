@@ -2,7 +2,7 @@ name: Mise à jour des statistiques GoatCounter
 
 on:
   schedule:
-    - cron: '23 */6 * * *'   # toutes les 6 heures (heure UTC)
+    - cron: '23 * * * *'   # toutes les heures (GitHub retarde ou saute parfois ce planning : l'essai suivant rattrape)
   workflow_dispatch:          # bouton « Run workflow » pour lancer à la main
 
 permissions:
