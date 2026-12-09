@@ -5,6 +5,17 @@ const el=(t,a={},tx)=>{const e=document.createElementNS(NS,t);for(const k in a)e
 const h=(t,c,tx)=>{const e=document.createElement(t);if(c)e.className=c;if(tx!=null)e.textContent=tx;return e};
 const fr=n=>Number(n||0).toLocaleString('fr-FR');
 let D;try{D=await (await fetch('data.json?'+Date.now())).json()}catch(e){D=null}
+/* statistiques chiffrées (PBKDF2-SHA256 + AES-256-GCM) : la phrase secrète est celle du secret GitHub STATS_PASSPHRASE */
+const b64=x=>Uint8Array.from(atob(x),ch=>ch.charCodeAt(0)),MEM='kves-stats-pw';
+async function dechiffrer(E,pw){const S=crypto.subtle,k=await S.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);const key=await S.deriveKey({name:'PBKDF2',salt:b64(E.salt),iterations:E.iter,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);return JSON.parse(new TextDecoder().decode(await S.decrypt({name:'AES-GCM',iv:b64(E.iv)},key,b64(E.ct))))}
+function ouvrir(E){return new Promise(res=>{const f=$('#verrou'),i=$('#vpw'),m=$('#vmsg'),c=$('#vmem');
+const essai=async(pw,auto)=>{try{const d=await dechiffrer(E,pw);if(c.checked&&!auto)try{localStorage.setItem(MEM,pw)}catch(e){}f.hidden=true;res(d)}catch(e){if(auto){try{localStorage.removeItem(MEM)}catch(_){}m.textContent=''}else m.textContent='Phrase secrète incorrecte.';f.hidden=false;i.focus()}};
+$('#maj').textContent='Statistiques protégées par une phrase secrète.';
+f.addEventListener('submit',ev=>{ev.preventDefault();m.textContent='Ouverture…';essai(i.value,false)});
+$('#voubli').addEventListener('click',()=>{try{localStorage.removeItem(MEM)}catch(e){}location.reload()});
+let mem=null;try{mem=localStorage.getItem(MEM)}catch(e){}
+if(mem)essai(mem,true);else{f.hidden=false;i.focus()}})}
+if(D&&D.ct)D=await ouvrir(D);
 if(!D||!D.updated){$('#maj').textContent="En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";return}
 $('#maj').textContent='Mis à jour le '+new Date(D.updated).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Africa/Casablanca'});
 const SITES=[['all','Tout'],['auto','Auto-Manag'],['cm','Coach-Mass']],RANGES=[[7,'7 jours'],[30,'30 jours'],[90,'90 jours']];

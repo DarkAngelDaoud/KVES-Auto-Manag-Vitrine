@@ -2,7 +2,7 @@ name: Mise à jour des statistiques GoatCounter
 
 on:
   schedule:
-    - cron: '17 */6 * * *'   # toutes les 6 heures
+    - cron: '23 */6 * * *'   # toutes les 6 heures (heure UTC)
   workflow_dispatch:          # bouton « Run workflow » pour lancer à la main
 
 permissions:
@@ -16,14 +16,19 @@ jobs:
   maj:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
 
       - name: Récupérer les chiffres sur GoatCounter
         env:
           GC_TOKEN: ${{ secrets.GOATCOUNTER_TOKEN }}
+          STATS_PASSPHRASE: ${{ secrets.STATS_PASSPHRASE }}
         run: |
           set -euo pipefail
           if [ -z "${GC_TOKEN:-}" ]; then echo "Le secret GOATCOUNTER_TOKEN est absent."; exit 1; fi
+          if [ ${#STATS_PASSPHRASE} -lt 12 ]; then echo "Le secret STATS_PASSPHRASE est absent ou trop court (12 caractères minimum)."; exit 1; fi
           B="https://kvesservicisesandtech.goatcounter.com/api/v0"
           S=$(date -u -d '90 days ago' +%Y-%m-%dT00:00:00Z)
           E=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -51,13 +56,13 @@ jobs:
             LIST=$(get "stats/$p?start=$S&end=$E&limit=100" | jq '[(.stats // [])[] | {id, name, count}]')
             jq --argjson l "$LIST" --arg p "$p" '. + {($p): $l}' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
           done
-          mv data.tmp.json data.json
-          rm -f resp.json
-          jq '{updated, total, chemins: (.hits|length)}' data.json
+          # les chiffres ne sont jamais publiés en clair : seul data.json chiffré est enregistré
+          node .github/scripts/chiffrer-stats.js data.tmp.json data.json
+          rm -f data.tmp.json data.next.json resp.json
 
       - name: Enregistrer le fichier data.json
         run: |
           git config user.name "KVES stats bot"
           git config user.email "actions@users.noreply.github.com"
           git add data.json
-          git diff --cached --quiet || (git commit -m "Mise à jour des statistiques" && git push)
+          git diff --cached --quiet || (git commit -m "Mise à jour des statistiques" && git pull --rebase -q && git push)

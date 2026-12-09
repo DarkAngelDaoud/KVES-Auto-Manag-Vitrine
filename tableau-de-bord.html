@@ -19,6 +19,14 @@
 <p id="maj" class="mute">Chargement…</p>
 </header>
 <main>
+<form id="verrou" class="card verrou" hidden>
+<h2>Statistiques protégées</h2>
+<label for="vpw">Phrase secrète</label>
+<input id="vpw" type="password" autocomplete="current-password" required>
+<label class="mem"><input id="vmem" type="checkbox"> Se souvenir sur cet appareil</label>
+<button type="submit">Ouvrir</button>
+<p id="vmsg" class="mute" role="alert"></p>
+</form>
 <div class="ctl" role="group" aria-label="Filtres">
 <div id="sites" class="seg"></div>
 <div id="range" class="seg"></div>
@@ -27,6 +35,7 @@
 <section class="card"><h2>Visites par jour</h2><div id="chart"></div></section>
 <section class="grid" id="lists"></section>
 <p class="mute foot">Données anonymes fournies par GoatCounter (sans cookie). Toutes les cartes couvrent les 90 derniers jours et se filtrent par vitrine, sauf « Provenances » qui regroupe tout.</p>
+<p class="foot"><button id="voubli" type="button" class="lien">Oublier la phrase secrète sur cet appareil</button></p>
 </main>
 <script src="tdb.js" defer></script>
 </body>
