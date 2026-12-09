@@ -1,18 +1,14 @@
 {
-  "updated": "2026-12-08T19:59:22Z",
-  "from": "2026-09-09T00:00:00Z",
-  "total": 9,
+  "updated": "2026-12-09T09:37:05Z",
+  "from": "2026-09-10T00:00:00Z",
+  "total": 15,
   "hits": [
     {
       "path": "/KVES-Auto-Manag-Vitrine",
       "path_id": 133478739,
       "event": false,
-      "count": 6,
+      "count": 11,
       "stats": [
-        {
-          "day": "2026-09-09",
-          "daily": 0
-        },
         {
           "day": "2026-09-10",
           "daily": 0
@@ -372,12 +368,20 @@
         {
           "day": "2026-12-08",
           "daily": 6
+        },
+        {
+          "day": "2026-12-09",
+          "daily": 5
         }
       ],
       "refs": [
         {
           "name": "",
-          "count": 4
+          "count": 7
+        },
+        {
+          "name": "tiktok-bio",
+          "count": 2
         },
         {
           "name": "test-claude",
@@ -393,6 +397,11 @@
           {
             "id": "MA",
             "name": "Morocco",
+            "count": 3
+          },
+          {
+            "id": "NL",
+            "name": "Netherlands",
             "count": 2
           },
           {
@@ -401,18 +410,28 @@
             "count": 1
           },
           {
+            "id": "GB",
+            "name": "United Kingdom",
+            "count": 1
+          },
+          {
             "id": "GL",
             "name": "Greenland",
             "count": 1
           },
           {
-            "id": "NL",
-            "name": "Netherlands",
+            "id": "NO",
+            "name": "Norway",
             "count": 1
           },
           {
             "id": "PL",
             "name": "Poland",
+            "count": 1
+          },
+          {
+            "id": "SG",
+            "name": "Singapore",
             "count": 1
           }
         ],
@@ -420,17 +439,17 @@
           {
             "id": "phone",
             "name": "",
-            "count": 2
+            "count": 4
           },
           {
             "id": "tablet",
             "name": "",
-            "count": 0
+            "count": 2
           },
           {
             "id": "desktop",
             "name": "",
-            "count": 4
+            "count": 5
           },
           {
             "id": "desktophd",
@@ -447,17 +466,17 @@
           {
             "id": "Windows",
             "name": "Windows",
-            "count": 2
+            "count": 5
           },
           {
             "id": "Android",
             "name": "Android",
-            "count": 1
+            "count": 2
           },
           {
             "id": "iOS",
             "name": "iOS",
-            "count": 1
+            "count": 2
           },
           {
             "id": "Linux",
@@ -474,19 +493,34 @@
           {
             "id": "Chrome",
             "name": "Chrome",
-            "count": 5
+            "count": 9
           },
           {
             "id": "Safari",
             "name": "Safari",
-            "count": 1
+            "count": 2
           }
         ],
         "languages": [
           {
             "id": "(unknown)",
             "name": "(unknown)",
-            "count": 6
+            "count": 7
+          },
+          {
+            "id": "eng",
+            "name": "English",
+            "count": 2
+          },
+          {
+            "id": "fra",
+            "name": "French",
+            "count": 1
+          },
+          {
+            "id": "zho",
+            "name": "Chinese",
+            "count": 1
           }
         ]
       }
@@ -495,12 +529,8 @@
       "path": "/KVES-Coach-Mass-Vitrine",
       "path_id": 133491785,
       "event": false,
-      "count": 3,
+      "count": 4,
       "stats": [
-        {
-          "day": "2026-09-09",
-          "daily": 0
-        },
         {
           "day": "2026-09-10",
           "daily": 0
@@ -860,12 +890,16 @@
         {
           "day": "2026-12-08",
           "daily": 3
+        },
+        {
+          "day": "2026-12-09",
+          "daily": 1
         }
       ],
       "refs": [
         {
           "name": "",
-          "count": 3
+          "count": 4
         }
       ],
       "lists": {
@@ -879,6 +913,11 @@
             "id": "AD",
             "name": "Andorra",
             "count": 1
+          },
+          {
+            "id": "NL",
+            "name": "Netherlands",
+            "count": 1
           }
         ],
         "sizes": [
@@ -890,7 +929,7 @@
           {
             "id": "tablet",
             "name": "",
-            "count": 0
+            "count": 1
           },
           {
             "id": "desktop",
@@ -912,7 +951,7 @@
           {
             "id": "Windows",
             "name": "Windows",
-            "count": 2
+            "count": 3
           },
           {
             "id": "Android",
@@ -924,19 +963,19 @@
           {
             "id": "Chrome",
             "name": "Chrome",
-            "count": 3
+            "count": 4
           }
         ],
         "languages": [
           {
-            "id": "fra",
-            "name": "French",
+            "id": "eng",
+            "name": "English",
             "count": 2
           },
           {
-            "id": "eng",
-            "name": "English",
-            "count": 1
+            "id": "fra",
+            "name": "French",
+            "count": 2
           }
         ]
       }
@@ -946,7 +985,12 @@
     {
       "id": null,
       "name": "",
-      "count": 7
+      "count": 11
+    },
+    {
+      "id": "tiktok-bio",
+      "name": "tiktok-bio",
+      "count": 2
     },
     {
       "id": "test-claude",
@@ -963,7 +1007,12 @@
     {
       "id": "MA",
       "name": "Morocco",
-      "count": 4
+      "count": 5
+    },
+    {
+      "id": "NL",
+      "name": "Netherlands",
+      "count": 3
     },
     {
       "id": "AD",
@@ -976,18 +1025,28 @@
       "count": 1
     },
     {
+      "id": "GB",
+      "name": "United Kingdom",
+      "count": 1
+    },
+    {
       "id": "GL",
       "name": "Greenland",
       "count": 1
     },
     {
-      "id": "NL",
-      "name": "Netherlands",
+      "id": "NO",
+      "name": "Norway",
       "count": 1
     },
     {
       "id": "PL",
       "name": "Poland",
+      "count": 1
+    },
+    {
+      "id": "SG",
+      "name": "Singapore",
       "count": 1
     }
   ],
@@ -995,17 +1054,17 @@
     {
       "id": "phone",
       "name": "",
-      "count": 3
+      "count": 5
     },
     {
       "id": "tablet",
       "name": "",
-      "count": 0
+      "count": 3
     },
     {
       "id": "desktop",
       "name": "",
-      "count": 6
+      "count": 7
     },
     {
       "id": "desktophd",
@@ -1022,17 +1081,17 @@
     {
       "id": "Windows",
       "name": "Windows",
-      "count": 4
+      "count": 8
     },
     {
       "id": "Android",
       "name": "Android",
-      "count": 2
+      "count": 3
     },
     {
       "id": "iOS",
       "name": "iOS",
-      "count": 1
+      "count": 2
     },
     {
       "id": "Linux",
@@ -1049,28 +1108,33 @@
     {
       "id": "Chrome",
       "name": "Chrome",
-      "count": 8
+      "count": 13
     },
     {
       "id": "Safari",
       "name": "Safari",
-      "count": 1
+      "count": 2
     }
   ],
   "languages": [
     {
       "id": "(unknown)",
       "name": "(unknown)",
-      "count": 6
-    },
-    {
-      "id": "fra",
-      "name": "French",
-      "count": 2
+      "count": 7
     },
     {
       "id": "eng",
       "name": "English",
+      "count": 4
+    },
+    {
+      "id": "fra",
+      "name": "French",
+      "count": 3
+    },
+    {
+      "id": "zho",
+      "name": "Chinese",
       "count": 1
     }
   ],
