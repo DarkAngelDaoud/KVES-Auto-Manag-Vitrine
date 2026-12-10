@@ -46,9 +46,13 @@ jobs:
           TOTAL=$(get "stats/total?start=$S&end=$E" | jq '.total // 0')
           HITS=$(get "stats/hits?start=$S&end=$E&limit=100" | jq '[(.hits // [])[] | {path, path_id, event, count, stats: [(.stats // [])[] | {day, daily}]}]')
           jq -n --arg updated "$E" --arg from "$S" --argjson total "$TOTAL" --argjson hits "$HITS" '{updated:$updated, from:$from, total:$total, hits:$hits}' > data.tmp.json
+          # provenances par vitrine : 90 jours (refs) et aussi 7 et 30 jours pour suivre la période choisie
           for id in $(jq -r '.hits[] | select(.event|not) | .path_id' data.tmp.json); do
-            REFS=$(get "stats/hits/$id?start=$S&end=$E&limit=100" | jq '[(.refs // [])[] | {name, count}]')
-            jq --argjson r "$REFS" --argjson id "$id" '(.hits[] | select(.path_id==$id)).refs = $r' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
+            for n in 7 30 90; do
+              DEB=$(date -u -d "$n days ago" +%Y-%m-%dT00:00:00Z)
+              REFS=$(get "stats/hits/$id?start=$DEB&end=$E&limit=100" | jq '[(.refs // [])[] | {name, count}]')
+              jq --argjson r "$REFS" --argjson id "$id" --arg k "refs$n" '(.hits[] | select(.path_id==$id)) |= (.[$k] = $r | if $k=="refs90" then .refs = $r else . end)' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
+            done
           done
           # listes par vitrine (pays, appareils, systèmes, navigateurs, langues)
           for id in $(jq -r '.hits[] | select(.event|not) | .path_id' data.tmp.json); do
