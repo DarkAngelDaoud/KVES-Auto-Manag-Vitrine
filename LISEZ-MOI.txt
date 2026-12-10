@@ -1,29 +1,43 @@
-PAGE VITRINE AUTO MANAG KVES + COMPTEUR DE VISITES (GoatCounter)
+PAGE VITRINE AUTO MANAG KVES · GUIDE D'UTILISATION (mis à jour le 9 décembre 2026)
 
-1. Créer le compteur (5 min, gratuit)
-   - Va sur https://www.goatcounter.com et clique « Sign up ».
-   - Choisis un « Site code », par exemple kves-automanag. Ton tableau de bord sera https://kves-automanag.goatcounter.com
-   - Réglage > Site : coche « Allow adding data from...» seulement si demandé ; coche « Public » si tu veux partager les chiffres.
-2. Mettre ton code dans la page
-   - Ouvre index.html, remplace kvesservicisesandtech par ton site code (une seule occurrence, tout en bas).
-3. Publier sur GitHub Pages
-   - Crée un nouveau dépôt public (ex. KVES-Vitrine), envoie ces fichiers, puis Settings > Pages > Deploy from a branch > main / root.
-   - Adresse : https://darkangeldaoud.github.io/KVES-Vitrine/
-4. Liens à utiliser (un lien par canal : c'est comme ça que tu sais D'OÙ viennent les visites)
-   Ajoute ?ref=NOM à l'adresse :
-   - Lien en bio TikTok : .../KVES-Vitrine/?ref=tiktok-bio
-   - Instagram : ?ref=instagram-bio
-   - Facebook : ?ref=facebook
-   - WhatsApp : ?ref=whatsapp
-   - Vidéo FR : ?ref=video-fr   Vidéo darija : ?ref=video-darija
-   - QR code imprimé / affiché : ?ref=qr
-   GoatCounter classe automatiquement ces valeurs dans « Referrers ».
-5. Ce que tu verras (tableau de bord dynamique GoatCounter)
-   Visites, visiteurs uniques, pages, pays, villes approximatives, appareils, navigateurs, provenance (ref).
-   Il n'identifie pas les personnes : pas de cookie, pas d'adresse IP stockée en clair.
-Limites : le compteur voit la page vitrine, pas l'intérieur de l'application (volontairement : elle reste hors ligne, sans suivi). Les bloqueurs de publicité peuvent masquer une partie des visites.
+Adresse publique : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/
+Tableau de bord des visites : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/tableau-de-bord.html
+(Le fichier README.md décrit le dépôt en détail ; ce guide donne les gestes du quotidien.)
 
-MISE A JOUR : presentation animee
-- Nouveau dossier video/ (presentation.mp4 + poster.jpg) et fichier anim.js (a deposer a la racine du depot avec index.html et style.css).
-- index.html et style.css sont remplaces par les nouvelles versions.
-- Rien d'autre a configurer : meme compteur GoatCounter, meme CSP.
+1. METTRE À JOUR LA PAGE
+   Onglet Code > Add file > Upload files, dépose les fichiers modifiés (index.html, style.css, anim.js, img/, video/), puis Commit changes.
+   La page est republiée automatiquement en 1 à 3 minutes (onglet Actions : « pages build and deployment »).
+
+2. SUIVRE LES VISITES PAR CANAL
+   Ajoute ?ref=NOM à l'adresse de la vitrine, un lien différent par canal :
+   - Bio TikTok : ?ref=tiktok-bio        - Instagram : ?ref=instagram-bio
+   - Snapchat : ?ref=snapchat            - Facebook : ?ref=facebook
+   - WhatsApp : ?ref=whatsapp            - Application : ?ref=app
+   - Vidéo FR : ?ref=video-fr            - Vidéo darija : ?ref=video-darija    - Vidéo arabe : ?ref=video-arabe
+   - QR codes : ?ref=qr (général), ?ref=qr-affiche, ?ref=qr-carte, ?ref=qr-flyer, ?ref=qr-video
+   Exemple : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/?ref=tiktok-bio
+
+3. LIRE LES STATISTIQUES
+   Ouvre le tableau de bord, tape ta phrase secrète (celle du secret STATS_PASSPHRASE), et coche
+   « Se souvenir sur cet appareil » seulement sur ton propre téléphone ou ordinateur.
+   Les chiffres sont mis à jour automatiquement chaque heure par cron-job.org, qui lance le workflow
+   (le planning interne de GitHub reste en secours, mais il est très retardé ou sauté sur ce compte).
+   Pour forcer une mise à jour : onglet Actions > « Mise à jour des statistiques GoatCounter » > Run workflow.
+   Les chiffres sont publiés uniquement CHIFFRÉS (data.json) : sans la phrase secrète, personne ne peut les lire.
+
+4. LES DEUX SECRETS (Settings > Secrets and variables > Actions)
+   - GOATCOUNTER_TOKEN : clé d'API GoatCounter (compte kvesservicisesandtech.goatcounter.com).
+   - STATS_PASSPHRASE : phrase secrète d'au moins 12 caractères, la même dans les deux vitrines.
+   Pour changer de phrase : modifie le secret dans les deux vitrines, relance le workflow, puis tape la nouvelle phrase dans le tableau de bord
+   (bouton « Oublier la phrase secrète sur cet appareil » en bas de page si l'ancienne était mémorisée).
+
+5. SI QUELQUE CHOSE NE VA PAS
+   - Les chiffres ne bougent plus : sur cron-job.org, regarde l'historique de la tâche. Une erreur 401 ou 403 veut dire
+     que le jeton GitHub a expiré : crée-en un nouveau et colle-le dans la tâche (voir le guide « declencheur-externe »).
+   - Le tableau de bord dit « En attente de la première mise à jour » : lance le workflow à la main (point 3).
+   - Le workflow est en rouge avec « STATS_PASSPHRASE est absent ou trop court » : crée ou corrige le secret (point 4).
+   - « Phrase secrète incorrecte » : vérifie la phrase enregistrée dans le secret STATS_PASSPHRASE.
+
+CONFIDENTIALITÉ
+Le compteur GoatCounter ne dépose aucun cookie et ne stocke pas d'adresse IP en clair. Il voit la page vitrine, pas l'intérieur
+de l'application, qui reste hors ligne et sans suivi. Les bloqueurs de publicité peuvent masquer une partie des visites.
