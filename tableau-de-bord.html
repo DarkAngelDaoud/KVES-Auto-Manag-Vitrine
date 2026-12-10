@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex,nofollow">
-<title>Tableau de bord KVES : visites</title>
+<title>Statistiques KVES</title>
 <link rel="icon" href="img/icon.png">
 <link rel="manifest" href="tableau-de-bord.webmanifest">
 <link rel="apple-touch-icon" href="img/icon.png">
@@ -15,7 +15,7 @@
 </head>
 <body>
 <header class="top">
-<h1>Tableau de bord KVES</h1>
+<h1>Statistiques KVES</h1>
 <p id="maj" class="mute">Chargement…</p>
 </header>
 <main>
@@ -32,9 +32,10 @@
 <div id="range" class="seg"></div>
 </div>
 <section class="kpis" id="kpis" aria-live="polite"></section>
-<section class="card"><h2>Visites par jour</h2><div id="chart"></div></section>
+<section class="card"><h2>Visites par jour</h2><div id="legende" class="legende"></div><div id="chart"></div></section>
 <section class="grid" id="lists"></section>
-<p class="mute foot">Données anonymes fournies par GoatCounter (sans cookie). Toutes les cartes couvrent les 90 derniers jours et se filtrent par vitrine, sauf « Provenances » qui regroupe tout.</p>
+<p class="mute foot">Données anonymes fournies par GoatCounter (sans cookie). Les canaux, pays et appareils couvrent les 90 derniers jours et se filtrent par vitrine. Les liens de test (?ref=test…) ne sont pas comptés dans les canaux.</p>
+<p class="foot"><button id="vmoi" type="button" class="lien"></button></p>
 <p class="foot"><button id="voubli" type="button" class="lien">Oublier la phrase secrète sur cet appareil</button></p>
 </main>
 <script src="tdb.js" defer></script>
