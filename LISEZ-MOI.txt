@@ -20,7 +20,8 @@ Tableau de bord des visites : https://darkangeldaoud.github.io/KVES-Auto-Manag-V
 3. LIRE LES STATISTIQUES
    Ouvre le tableau de bord, tape ta phrase secrète (celle du secret STATS_PASSPHRASE), et coche
    « Se souvenir sur cet appareil » seulement sur ton propre téléphone ou ordinateur.
-   Les chiffres sont mis à jour automatiquement toutes les 6 heures (vers 00h23, 06h23, 12h23 et 18h23 UTC).
+   Les chiffres sont mis à jour automatiquement chaque heure par cron-job.org, qui lance le workflow
+   (le planning interne de GitHub reste en secours, mais il est très retardé ou sauté sur ce compte).
    Pour forcer une mise à jour : onglet Actions > « Mise à jour des statistiques GoatCounter » > Run workflow.
    Les chiffres sont publiés uniquement CHIFFRÉS (data.json) : sans la phrase secrète, personne ne peut les lire.
 
@@ -31,6 +32,8 @@ Tableau de bord des visites : https://darkangeldaoud.github.io/KVES-Auto-Manag-V
    (bouton « Oublier la phrase secrète sur cet appareil » en bas de page si l'ancienne était mémorisée).
 
 5. SI QUELQUE CHOSE NE VA PAS
+   - Les chiffres ne bougent plus : sur cron-job.org, regarde l'historique de la tâche. Une erreur 401 ou 403 veut dire
+     que le jeton GitHub a expiré : crée-en un nouveau et colle-le dans la tâche (voir le guide « declencheur-externe »).
    - Le tableau de bord dit « En attente de la première mise à jour » : lance le workflow à la main (point 3).
    - Le workflow est en rouge avec « STATS_PASSPHRASE est absent ou trop court » : crée ou corrige le secret (point 4).
    - « Phrase secrète incorrecte » : vérifie la phrase enregistrée dans le secret STATS_PASSPHRASE.
