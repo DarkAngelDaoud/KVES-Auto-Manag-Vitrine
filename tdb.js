@@ -54,10 +54,9 @@ function draw(){
  const kpi=(a,b,c)=>{const e=h('div','kpi');e.appendChild(h('b','',a));e.appendChild(h('span','',b));if(c)e.appendChild(h('small','evo '+(c[0]==='+'?'up':c[0]==='−'?'down':''),c));k.appendChild(e)};
  let evo=null;if(avant&&prev>0){const d=Math.round((tot-prev)/prev*100);evo=(d>0?'+':d<0?'−':'')+Math.abs(d)+' % par rapport aux '+range+' jours d’avant'}
  kpi(fr(tot),'visites sur '+range+' jours',evo);
- kpi(fr(vals[vals.length-1]),"aujourd'hui");
  kpi(best?best.nom:'—','première provenance'+(best?' ('+pct(best.count,stot)+' %)':''));
  kpi(pct(soc,stot)+' %','des visites viennent des réseaux sociaux');
- sourcesCarte(src,stot);reseauxCarte(src);courbe(ds,vals,m);lists();liensCarte();
+ sourcesCarte(src,stot);courbe(ds,vals,m);lists();liensCarte();
 }
 function sourcesCarte(src,stot){const c=$('#sources');c.replaceChildren();
  c.appendChild(h('h2','','D’où viennent tes visiteurs ?'));
@@ -70,13 +69,9 @@ function sourcesCarte(src,stot){const c=$('#sources');c.replaceChildren();
  const lg=h('div','fams');fam.forEach(x=>{const s=h('span','fam');const d=h('i');d.style.background=x.col;s.appendChild(d);s.appendChild(h('b','',pct(x.n,stot)+' %'));s.appendChild(document.createTextNode(' '+x.l));lg.appendChild(s)});c.appendChild(lg);
  // classement détaillé
  const mx=Math.max(...src.map(x=>x.count)),lst=h('ol','classement');
- src.slice(0,12).forEach(x=>{const col=(FAM.find(f=>f[0]===x.fam)||[])[2],li=h('li','row');const t=h('span','nom');const d=h('i','pt');d.style.background=x.fam==='social'?(RS.find(r=>r[0]===x.cle)||[])[3]:col;t.appendChild(d);t.appendChild(document.createTextNode(x.nom));li.appendChild(t);li.appendChild(h('span','n',fr(x.count)+' · '+pct(x.count,stot)+' %'));li.appendChild(barre(x.count,mx,col));lst.appendChild(li)});
+ src.slice(0,8).forEach(x=>{const col=(FAM.find(f=>f[0]===x.fam)||[])[2],li=h('li','row');const t=h('span','nom');const d=h('i','pt');d.style.background=x.fam==='social'?(RS.find(r=>r[0]===x.cle)||[])[3]:col;t.appendChild(d);t.appendChild(document.createTextNode(x.nom));li.appendChild(t);li.appendChild(h('span','n',fr(x.count)+' · '+pct(x.count,stot)+' %'));li.appendChild(barre(x.count,mx,col));lst.appendChild(li)});
  c.appendChild(lst);
- if(src.some(x=>x.fam==='direct'))c.appendChild(h('p','mute','« Accès direct » : adresse tapée, favori, ou appli qui cache la provenance (WhatsApp, Snapchat…) quand le lien partagé n’est pas un lien court.'))}
-function reseauxCarte(src){const c=$('#reseaux');c.replaceChildren();c.appendChild(h('h2','','Réseaux sociaux'));
- const g=h('div','tuiles');RS.forEach(([k,l,court,col])=>{const x=src.find(s=>s.cle===k)||{count:0,lien:0,trace:0};if(k==='tiktok'&&!x.count)return;const t=h('div','tuile'+(x.count?'':' vide'));t.style.borderTopColor=col;t.appendChild(h('span','rn',l));t.appendChild(h('b','',fr(x.count)));
-  t.appendChild(h('small','',x.count?('lien court '+fr(x.lien)+' · trace '+fr(x.trace)):'aucune visite'));g.appendChild(t)});c.appendChild(g);
- c.appendChild(h('p','mute','« Lien court » : visite venue d’un lien /fb, /ig, /wa… « Trace » : le réseau a signalé lui-même la provenance (Facebook, Instagram, LinkedIn le font souvent ; WhatsApp et Snapchat presque jamais).'))}
+ if(src.some(x=>x.fam==='direct'))c.appendChild(h('p','mute','Accès direct : lien partagé sans lien court, adresse tapée ou favori.'))}
 function courbe(ds,vals){const W=900,H=240,P={l:36,r:8,t:10,b:26},mx=Math.max(4,...vals),bw=(W-P.l-P.r)/ds.length,svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Visites par jour'});
  for(let i=0;i<=4;i++){const y=P.t+(H-P.t-P.b)*i/4;svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'gl'}));svg.appendChild(el('text',{x:P.l-6,y:y+4,'text-anchor':'end',class:'ax'},fr(Math.round(mx*(4-i)/4))))}
  const parts=site==='all'?[['auto',perDay('auto')],['cm',perDay('cm')]]:[[site,perDay(site)]];
@@ -92,13 +87,11 @@ function lab(k,x){if(k==='sizes')return SZ[x.id]||x.name||x.id||'Inconnu';
  if(k==='locations'){let r=null;try{r=RG&&x.id&&RG.of(String(x.id).toUpperCase())}catch(e){}return r&&r!==String(x.id).toUpperCase()?r:(x.name||'Inconnu')}
  return x.name||'Inconnu'}
 function siteList(key){const m=new Map();(D.hits||[]).forEach(x=>{if(x.event||!match(x.path||'',site))return;((x.lists||{})[key]||[]).forEach(r=>{const k=key==='sizes'?lab(key,r):(r.id||r.name),e=m.get(k)||{id:key==='sizes'?k:r.id,name:r.name,count:0};e.count+=r.count;m.set(k,e)})});return [...m.values()].sort((a,b)=>b.count-a.count)}
-function lists(){const g=$('#lists');g.replaceChildren();
- LISTS.forEach(([key,title])=>{const a=siteList(key).filter(x=>x.count>0),tt=sum(a.map(x=>x.count));const c=h('section','card');c.appendChild(h('h2','',title));c.appendChild(h('p','mute','90 derniers jours'));
- if(!a.length){c.appendChild(h('p','empty','Pas encore de données.'))}
- else{const mx=a[0].count;a.slice(0,8).forEach(x=>{const r=h('div','row');r.appendChild(h('span','',key==='sizes'?x.id:lab(key,x)));r.appendChild(h('span','n',fr(x.count)+' · '+pct(x.count,tt)+' %'));r.appendChild(barre(x.count,mx,'var(--green)'));c.appendChild(r)})}
- if(key==='sizes'){const sy=siteList('systems').filter(x=>x.count>0);if(sy.length)c.appendChild(h('p','mute','Systèmes : '+sy.slice(0,6).map(x=>(x.name||'Inconnu')+' '+fr(x.count)).join(' · ')))}
- g.appendChild(c)})}
-function liensCarte(){const c=$('#liens');c.replaceChildren();c.appendChild(h('h2','','Tes liens à partager'));c.appendChild(h('p','mute','Un lien par réseau : c’est grâce à lui que la visite est comptée au bon endroit.'));
+function lists(){const g=$('#lists');g.replaceChildren();const c=h('section','card');c.appendChild(h('h2','','Pays et appareils'));c.appendChild(h('p','mute','90 derniers jours'));
+ const cols=h('div','deux');LISTS.forEach(([key,title])=>{const a=siteList(key).filter(x=>x.count>0),tt=sum(a.map(x=>x.count)),b=h('div');b.appendChild(h('h3','',title));
+  if(!a.length)b.appendChild(h('p','empty','Pas encore de données.'));else{const mx=a[0].count;a.slice(0,3).forEach(x=>{const r=h('div','row');r.appendChild(h('span','',key==='sizes'?x.id:lab(key,x)));r.appendChild(h('span','n',pct(x.count,tt)+' %'));r.appendChild(barre(x.count,mx,'var(--green)'));b.appendChild(r)})}
+  cols.appendChild(b)});c.appendChild(cols);g.appendChild(c)}
+function liensCarte(){const c=$('#liens');c.replaceChildren();const sm=h('summary','','Tes liens à partager');c.appendChild(sm);
  const vs=site==='all'?['auto','cm']:[site];vs.forEach(v=>{if(vs.length>1)c.appendChild(h('h3','',COUL[v]));const l=h('div','liens');
   RS.filter(r=>r[2]).forEach(([,nom,court,col])=>{const u=URL_V[v]+court,r=h('div','lien-l');const d=h('i','pt');d.style.background=col;r.appendChild(d);r.appendChild(h('span','ln',nom));r.appendChild(h('code','',u.replace('https://','')));
    const b=h('button','copie','Copier');b.type='button';b.onclick=async()=>{try{await navigator.clipboard.writeText(u);b.textContent='Copié ✓'}catch(e){b.textContent='Échec'}setTimeout(()=>{b.textContent='Copier'},1800)};r.appendChild(b);l.appendChild(r)});c.appendChild(l)})}
