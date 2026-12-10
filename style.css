@@ -102,3 +102,8 @@ footer .kves{display:inline-block;margin:0 0 14px}footer .kves img{display:block
 .vlang button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#04301d}
 .vlang button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (max-width:420px){.vgrid{grid-template-columns:repeat(2,1fr);gap:12px}.vgrid figcaption{font-size:14px}}
+
+/* ===== 2026-12 : vidéo du haut au format vertical (9:16) ===== */
+.vune{margin:0 auto;max-width:360px}
+.vid video.vmain{max-width:360px;aspect-ratio:9/16;border-radius:16px}
+.vune figcaption{color:#d6e6f1;font-weight:700;margin-top:10px;font-size:15px;line-height:1.3}
