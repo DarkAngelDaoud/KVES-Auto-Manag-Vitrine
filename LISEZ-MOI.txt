@@ -8,7 +8,18 @@ Tableau de bord des visites : https://darkangeldaoud.github.io/KVES-Auto-Manag-V
    Onglet Code > Add file > Upload files, dépose les fichiers modifiés (index.html, style.css, anim.js, img/, video/), puis Commit changes.
    La page est republiée automatiquement en 1 à 3 minutes (onglet Actions : « pages build and deployment »).
 
-2. SUIVRE LES VISITES PAR CANAL
+2. LIENS COURTS POUR LES RÉSEAUX SOCIAUX (à partager tels quels)
+   Facebook          : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/fb
+   Instagram         : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/ig
+   WhatsApp          : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/wa
+   WhatsApp Business : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/wapro
+   Snapchat          : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/snap
+   LinkedIn          : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/in
+   Chaque lien ouvre la vitrine et la compte dans le bloc « Réseaux sociaux » du tableau de bord.
+   Le partage affiche une carte avec l'image img/apercu.jpg, le titre et la description de la vitrine.
+   WhatsApp et Snapchat ne disent jamais d'où vient le visiteur : sans lien court, la visite compte en « Accès direct ».
+
+2 bis. AUTRES CANAUX (TikTok, QR codes, vidéos…)
    Ajoute ?ref=NOM à l'adresse de la vitrine, un lien différent par canal :
    - Bio TikTok : ?ref=tiktok-bio        - Instagram : ?ref=instagram-bio
    - Snapchat : ?ref=snapchat            - Facebook : ?ref=facebook
