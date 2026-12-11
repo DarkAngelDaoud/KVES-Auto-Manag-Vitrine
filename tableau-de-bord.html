@@ -5,20 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex,nofollow">
-<title>Statistiques KVES</title>
-<link rel="icon" href="img/icon.png">
+<title>KVES Services &amp; Tech Stat</title>
+<link rel="icon" href="img/kves-stat-192.png">
 <link rel="manifest" href="tableau-de-bord.webmanifest">
-<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/kves-stat-192.png">
 <meta name="theme-color" content="#054571">
-<meta name="apple-mobile-web-app-title" content="Stats KVES">
+<meta name="apple-mobile-web-app-title" content="KVES Stat">
 <link rel="stylesheet" href="tdb.css">
 </head>
 <body>
 <header class="top">
-<h1>Statistiques KVES</h1>
-<p id="maj" class="mute">Chargement…</p>
+<div class="marque"><img src="img/logo-kves.svg" alt="" width="186" height="65"><span class="sep" aria-hidden="true"></span><div><h1><span class="vh">KVES Services &amp; Tech </span>Stat</h1><p class="sous">Auto Manag KVES · Coach-Mass KVES</p></div></div>
+<div class="etat"><span id="direct" class="direct" hidden><i aria-hidden="true"></i><span id="maj">Chargement…</span></span><button id="actu" type="button" class="actu" hidden aria-label="Actualiser maintenant" title="Actualiser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button></div>
 </header>
 <main>
+<p id="attente" class="mute attente">Chargement…</p>
 <form id="verrou" class="card verrou" hidden>
 <h2>Statistiques protégées</h2>
 <label for="vpw">Phrase secrète</label>
@@ -27,18 +28,18 @@
 <button type="submit">Ouvrir</button>
 <p id="vmsg" class="mute" role="alert"></p>
 </form>
-<div class="ctl" role="group" aria-label="Filtres">
+<div class="ctl" role="group" aria-label="Filtres" hidden>
 <div id="sites" class="seg"></div>
 <div id="range" class="seg"></div>
 </div>
 <section class="kpis" id="kpis" aria-live="polite"></section>
-<section class="card" id="sources" aria-live="polite"></section>
-<section class="card"><h2>Visites par jour</h2><div id="legende" class="legende"></div><div id="chart"></div></section>
-<div id="lists"></div>
-<details class="card" id="liens"></details>
-<p class="mute foot">Données anonymes fournies par GoatCounter (sans cookie). Les liens de test (?ref=test…) ne sont pas comptés.</p>
-<p class="foot"><button id="vmoi" type="button" class="lien"></button></p>
-<p class="foot"><button id="voubli" type="button" class="lien">Oublier la phrase secrète sur cet appareil</button></p>
+<section class="card" id="courbe" hidden><div class="tete"><h2>Visites par jour</h2><div id="legende" class="legende"></div></div><div id="chart"><div id="bulle" class="bulle" hidden></div></div></section>
+<div class="grille"><section class="card" id="sources" aria-live="polite" hidden></section><div id="lists"></div></div>
+<details class="card" id="liens" hidden></details>
+<footer class="bas">
+<p>Données anonymes GoatCounter (sans cookie). Les liens de test (?ref=test…) ne sont pas comptés.</p>
+<p><button id="vmoi" type="button" class="lien"></button> · <button id="voubli" type="button" class="lien">Oublier la phrase secrète sur cet appareil</button></p>
+</footer>
 </main>
 <script src="tdb.js" defer></script>
 </body>
