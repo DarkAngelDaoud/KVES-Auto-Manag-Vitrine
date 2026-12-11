@@ -15,8 +15,8 @@
 </head>
 <body>
 <header class="top">
-<h1>Statistiques KVES</h1>
-<p id="maj" class="mute">Chargement…</p>
+<div class="marque"><img src="img/icon.png" alt="Logo Auto Manag KVES" width="64" height="64"><div><h1>Statistiques KVES</h1><p class="sous">Auto Manag KVES · Coach-Mass KVES</p></div></div>
+<div class="etat"><span id="direct" class="direct" hidden><i aria-hidden="true"></i><span id="auj"></span></span><p id="maj" class="mute">Chargement…</p><button id="actu" type="button" class="actu" hidden aria-label="Actualiser maintenant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button></div>
 </header>
 <main>
 <form id="verrou" class="card verrou" hidden>
@@ -33,7 +33,7 @@
 </div>
 <section class="kpis" id="kpis" aria-live="polite"></section>
 <section class="card" id="sources" aria-live="polite"></section>
-<section class="card"><h2>Visites par jour</h2><div id="legende" class="legende"></div><div id="chart"></div></section>
+<section class="card"><h2>Visites par jour</h2><div id="legende" class="legende"></div><div id="chart"><div id="bulle" class="bulle" hidden></div></div><p class="mute aide">Touche ou survole une barre pour voir le détail du jour.</p></section>
 <div id="lists"></div>
 <details class="card" id="liens"></details>
 <p class="mute foot">Données anonymes fournies par GoatCounter (sans cookie). Les liens de test (?ref=test…) ne sont pas comptés.</p>

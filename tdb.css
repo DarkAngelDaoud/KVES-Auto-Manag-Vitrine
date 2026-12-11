@@ -50,3 +50,32 @@ ol.classement{list-style:none;margin:0;padding:0}
 #liens summary{font-weight:700;font-size:16px;cursor:pointer;padding:2px 0 8px}#liens[open] summary{margin-bottom:6px}
 .kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 @media (max-width:560px){.kpis{grid-template-columns:1fr}}
+/* en-tête avec le logo Auto Manag KVES */
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;text-align:left;padding:20px max(20px,calc((100% - 960px)/2))}
+.marque{display:flex;align-items:center;gap:14px}.marque img{width:56px;height:56px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.25);flex:none}
+.top h1{font-size:24px;margin:0}.top .sous{margin:0;font-size:13px;color:#cfe3f1}
+.etat{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}.etat .mute{font-size:13px}
+.direct{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.12);border-radius:999px;padding:4px 12px 4px 10px;font-weight:700}
+.direct i{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(24,177,105,.7);animation:pouls 2s infinite}
+@keyframes pouls{70%{box-shadow:0 0 0 8px rgba(24,177,105,0)}100%{box-shadow:0 0 0 0 rgba(24,177,105,0)}}
+.actu{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;cursor:pointer;display:grid;place-items:center;padding:0}
+.actu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.actu.tourne svg{animation:tour 1s linear infinite}@keyframes tour{to{transform:rotate(360deg)}}
+.actu:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.neuf{animation:eclat 1.2s}@keyframes eclat{0%{box-shadow:0 0 0 0 rgba(24,177,105,.6)}100%{box-shadow:0 0 0 14px rgba(24,177,105,0)}}
+@media (max-width:560px){.top{flex-direction:column;align-items:flex-start}}
+/* filtres */
+.seg button{transition:background .2s,border-color .2s,color .2s,transform .1s}.seg button:active{transform:scale(.96)}
+/* animations : apparition des blocs, barres qui poussent */
+.kpi,.card{animation:monte .45s both}@keyframes monte{from{opacity:0;transform:translateY(8px)}}
+#chart{position:relative}
+#chart .bar{transform-box:fill-box;transform-origin:50% 100%;animation:pousse .55s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pousse{from{transform:scaleY(0)}}
+.row svg rect:not(.bk){transform-box:fill-box;transform-origin:0 50%;animation:etire .6s cubic-bezier(.2,.8,.2,1) both}@keyframes etire{from{transform:scaleX(0)}}
+.pile i{transform-origin:0 50%;animation:etire .6s both}
+#chart .col{fill:transparent;cursor:pointer}#chart .col.on{fill:rgba(128,150,170,.16)}
+#chart .bar.flou{opacity:.35;transition:opacity .15s}
+.bulle{position:absolute;top:0;pointer-events:none;background:var(--text);color:var(--bg);border-radius:10px;padding:7px 11px;font-size:13px;line-height:1.4;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.2);transform:translateX(-50%);z-index:2}
+.bulle b{display:block}.bulle span{display:flex;align-items:center;gap:6px}.bulle i{width:9px;height:9px;border-radius:2px;display:inline-block}.bulle i.s-auto{background:var(--auto)}.bulle i.s-cm{background:var(--cm)}
+.aide{font-size:12px;margin:6px 0 4px}
+@media (prefers-reduced-motion:reduce){.kpi,.card,#chart .bar,.row svg rect,.pile i,.direct i,.neuf{animation:none!important}}
