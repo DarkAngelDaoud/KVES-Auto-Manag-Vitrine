@@ -1,7 +1,7 @@
 PAGE VITRINE AUTO MANAG KVES · GUIDE D'UTILISATION (mis à jour le 9 décembre 2026)
 
 Adresse publique : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/
-Tableau de bord des visites : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/tableau-de-bord.html
+Tableau de bord des visites (les deux vitrines, filtre Tout / Auto-Manag / Coach-Mass) : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/tableau-de-bord.html
 (Le fichier README.md décrit le dépôt en détail ; ce guide donne les gestes du quotidien.)
 
 1. METTRE À JOUR LA PAGE
@@ -39,8 +39,8 @@ Tableau de bord des visites : https://darkangeldaoud.github.io/KVES-Auto-Manag-V
 
 4. LES DEUX SECRETS (Settings > Secrets and variables > Actions)
    - GOATCOUNTER_TOKEN : clé d'API GoatCounter (compte kvesservicisesandtech.goatcounter.com).
-   - STATS_PASSPHRASE : phrase secrète d'au moins 12 caractères, la même dans les deux vitrines.
-   Pour changer de phrase : modifie le secret dans les deux vitrines, relance le workflow, puis tape la nouvelle phrase dans le tableau de bord
+   - STATS_PASSPHRASE : phrase secrète d'au moins 12 caractères (le tableau de bord unique des deux vitrines est ici).
+   Pour changer de phrase : modifie le secret ici, relance le workflow, puis tape la nouvelle phrase dans le tableau de bord
    (bouton « Oublier la phrase secrète sur cet appareil » en bas de page si l'ancienne était mémorisée).
 
 5. SI QUELQUE CHOSE NE VA PAS
