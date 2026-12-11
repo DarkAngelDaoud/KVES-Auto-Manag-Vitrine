@@ -60,8 +60,9 @@ function draw(){
  kpi({lbl:'Visites · '+range+' jours',val:[tot],evo:avant?ecart(tot,prev):null,note:avant&&prev?'vs '+range+' j d’avant':'depuis le début du comptage',spark:spark(vals)});
  const auj=m[ds[ds.length-1]]||0,hier=m[ds[ds.length-2]]||0,dh=auj-hier;
  kpi({lbl:'Aujourd’hui',val:[auj],evo:[(dh>0?'+':dh<0?'−':'±')+Math.abs(dh),dh>0?'up':dh<0?'down':''],note:'vs hier ('+fr(hier)+')'});
- const prem=Object.keys(m).filter(d=>m[d]>0).sort()[0],actifs=Math.max(1,prem?ds.filter(d=>d>=prem).length:range),moy=tot/actifs;let rec=0,recJ=null;vals.forEach((v,i)=>{if(v>rec){rec=v;recJ=ds[i]}});
- kpi({lbl:'Moyenne par jour',val:[moy,'',moy<10?1:0],note:rec?'record : '+fr(rec)+' le '+new Date(recJ+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'}):'pas encore de record'});
+ /* contacts : clics sur WhatsApp et Appeler dans les vitrines (événements GoatCounter) */
+ const set=new Set(ds),ct={wa:0,tel:0};(D.hits||[]).forEach(x=>{if(!x.event||!match(x.path||'',site))return;const t=/whatsapp/i.test(x.path)?'wa':/appel/i.test(x.path)?'tel':null;if(!t)return;(x.stats||[]).forEach(d=>{if(set.has(d.day))ct[t]+=d.daily||0})});
+ const nc=ct.wa+ct.tel;kpi({lbl:'Contacts',val:[nc],note:nc?fr(ct.wa)+' WhatsApp · '+fr(ct.tel)+' appel'+(ct.tel>1?'s':'')+' · '+(tot?frd(nc/tot*100,1):'0')+' % des visites':'clics sur WhatsApp et Appeler'});
  kpi({lbl:'Réseaux sociaux',val:[pct(soc,stot),' %'],note:best?'1re source : '+best.nom+' ('+pct(best.count,stot)+' %)':'pas encore de provenance'});
  sourcesCarte(src,stot);courbe(ds,vals,m);lists();reseauxCarte(src);quandCarte(ds);liensCarte();entete();
 }
