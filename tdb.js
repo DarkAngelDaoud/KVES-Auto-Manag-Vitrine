@@ -15,7 +15,7 @@ $('#voubli').addEventListener('click',()=>{try{localStorage.removeItem(MEM)}catc
 let mem=null;try{mem=localStorage.getItem(MEM)}catch(e){}
 if(mem)essai(mem,true);else{f.hidden=false;i.focus()}})}
 const brut=async()=>{try{return await (await fetch('data.json?'+Date.now(),{cache:'no-store'})).json()}catch(e){return null}};
-let PW=null,CT=null,D=await brut();
+let PW=null,CT=null,D=await brut(),OBJ=null;try{OBJ=await (await fetch('objectifs.json?'+Date.now(),{cache:'no-store'})).json()}catch(e){}
 if(D&&D.ct){CT=D.ct;D=await ouvrir(D)}
 if(!D||!D.updated){$('#attente').hidden=false;$('#attente').textContent="En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";return}
 $('#attente').hidden=true;['.ctl','#courbe','#sources','#reseaux','#quand','#liens'].forEach(q=>{$(q).hidden=false});
@@ -63,6 +63,7 @@ function draw(){
  /* contacts : clics sur WhatsApp et Appeler dans les vitrines (événements GoatCounter) */
  const set=new Set(ds),ct={wa:0,tel:0};(D.hits||[]).forEach(x=>{if(!x.event||!match(x.path||'',site))return;const t=/whatsapp/i.test(x.path)?'wa':/appel/i.test(x.path)?'tel':null;if(!t)return;(x.stats||[]).forEach(d=>{if(set.has(d.day))ct[t]+=d.daily||0})});
  const nc=ct.wa+ct.tel;kpi({lbl:'Contacts',val:[nc],note:nc?fr(ct.wa)+' WhatsApp · '+fr(ct.tel)+' appel'+(ct.tel>1?'s':'')+' · '+(tot?frd(nc/tot*100,1):'0')+' % des visites':'clics sur WhatsApp et Appeler'});
+ objectifCarte();
  kpi({lbl:'Réseaux sociaux',val:[pct(soc,stot),' %'],note:best?'1re source : '+best.nom+' ('+pct(best.count,stot)+' %)':'pas encore de provenance'});
  sourcesCarte(src,stot);courbe(ds,vals,m);lists();reseauxCarte(src);quandCarte(ds);liensCarte();entete();
 }
@@ -124,12 +125,23 @@ function lists(){const g=$('#lists');g.replaceChildren();const c=h('section','ca
   cols.appendChild(b)});c.appendChild(cols);g.appendChild(c)}
 /* où publier en priorité : tous les réseaux, même ceux qui n'ont encore rien donné */
 function reseauxCarte(src){const c=$('#reseaux');c.replaceChildren();c.appendChild(h('h2','','Où publier en priorité ?'));
- c.appendChild(h('p','sous-t','Visites venues de chaque réseau · '+(refsPeriode?range+' derniers jours':'90 derniers jours')));
- const l=RS.map(([cle,nom])=>({nom,n:(src.find(x=>x.cle===cle)||{}).count||0})).sort((a,b)=>b.n-a.n),mx=Math.max(1,...l.map(x=>x.n)),tt=sum(l.map(x=>x.n));
+ c.appendChild(h('p','sous-t','Visites et contacts venus de chaque réseau · '+(refsPeriode?range+' derniers jours':'90 derniers jours')));
+ const cr=contactsReseaux(),l=RS.map(([cle,nom])=>({nom,n:(src.find(x=>x.cle===cle)||{}).count||0,c:cr[cle]||0})).sort((a,b)=>b.c-a.c||b.n-a.n),mx=Math.max(1,...l.map(x=>x.n)),tt=sum(l.map(x=>x.n));
  const ol=h('ol','classement podium');l.filter(x=>x.n).forEach((x,i)=>{const li=h('li','row'+(x.n?'':' nul'));const t=h('span','nom');t.appendChild(h('span','rang',String(i+1)));t.appendChild(document.createTextNode(x.nom));li.appendChild(t);
-  const nn=h('span','n',x.n?fr(x.n):'—');if(x.n)nn.appendChild(h('small','',pct(x.n,tt)+' %'));li.appendChild(nn);li.appendChild(barre(x.n,mx,i===0&&x.n?'#18B169':'#054571'));ol.appendChild(li)});c.appendChild(ol);
+  const nn=h('span','n',fr(x.n)+' visite'+(x.n>1?'s':''));nn.appendChild(h('small','',x.c?'· '+fr(x.c)+' contact'+(x.c>1?'s':'')+' ('+pct(x.c,x.n)+' %)':'· 0 contact'));li.appendChild(nn);li.appendChild(barre(x.n,mx,i===0&&x.n?'#18B169':'#054571'));ol.appendChild(li)});c.appendChild(ol);
  const a=l.filter(x=>x.n),z=l.filter(x=>!x.n).map(x=>x.nom);
- c.appendChild(h('p','note',a.length?('Publie d’abord sur '+a[0].nom+(a[1]?', puis '+a[1].nom:'')+'.'+(z.length?' Pas encore de visite via '+z.join(', ')+' : utilise leurs liens courts.':'')):'Pas encore de visite venue des réseaux : partage tes liens courts (en bas de page).'))}
+ const ac=a.filter(x=>x.c);c.appendChild(h('p','note',ac.length?('C’est '+ac[0].nom+' qui t’amène le plus de contacts : publie d’abord là'+(a[0]!==ac[0]?', puis sur '+a[0].nom+' pour les visites':'')+'.'+(z.length?' Pas encore de visite via '+z.join(', ')+'.':'')):a.length?('Publie d’abord sur '+a[0].nom+(a[1]?', puis '+a[1].nom:'')+'.'+(z.length?' Pas encore de visite via '+z.join(', ')+' : utilise leurs liens courts.':'')):'Pas encore de visite venue des réseaux : partage tes liens courts (en bas de page).'))}
+/* contacts (clics WhatsApp / Appeler) par réseau d'origine */
+function contactsReseaux(){const m={};(D.hits||[]).forEach(x=>{if(!x.event||!match(x.path||'',site)||!/whatsapp|appel/i.test(x.path||''))return;(x['refs'+range]||[]).forEach(r=>{const n=(r.name||'').trim().toLowerCase();if(TEST(n))return;const k=reseau(n);if(k)m[k]=(m[k]||0)+r.count})});return m}
+/* objectif du mois (fichier objectifs.json du dépôt), pour les deux vitrines */
+function objectifCarte(){const c=$('#objectif');c.replaceChildren();if(!OBJ||!(OBJ.visites_par_mois||OBJ.contacts_par_mois)){c.hidden=true;return}c.hidden=false;
+ const now=new Date(),mois=iso(now).slice(0,7),jours=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,0)).getUTCDate(),jr=now.getUTCDate();
+ const pm=perDay('all');let vis=0;for(const d in pm)if(d.startsWith(mois))vis+=pm[d];let con=0;(D.hits||[]).forEach(x=>{if(x.event&&/whatsapp|appel/i.test(x.path||''))(x.stats||[]).forEach(d=>{if(String(d.day).startsWith(mois))con+=d.daily||0})});
+ const t=h('div','tete');t.appendChild(h('h2','','Objectif de '+now.toLocaleDateString('fr-FR',{month:'long',timeZone:'UTC'})));t.appendChild(h('span','sous-t','les deux vitrines · jour '+jr+' sur '+jours));c.appendChild(t);
+ const g=h('div','obj');[[vis,OBJ.visites_par_mois,'visites'],[con,OBJ.contacts_par_mois,'contacts']].forEach(([v,o,l])=>{if(!o)return;const b=h('div','ob'),p=Math.min(100,v/o*100),proj=Math.round(v/jr*jours);
+  const l1=h('div','ol');l1.appendChild(h('b','',fr(v)+' / '+fr(o)+' '+l));l1.appendChild(h('span',v>=o?'evo up':proj>=o?'evo up':'evo',v>=o?'atteint ✓':Math.round(p)+' %'));b.appendChild(l1);
+  const s=el('svg',{viewBox:'0 0 100 8',preserveAspectRatio:'none','aria-hidden':'true',class:'jauge'});s.appendChild(el('rect',{width:100,height:8,rx:4,class:'bk'}));s.appendChild(el('rect',{x:jr/jours*100-.4,width:.8,height:8,class:'rep'}));if(v)s.appendChild(el('rect',{width:Math.max(2,p),height:8,rx:4,class:v>=o||proj>=o?'ok':'fg'}));b.appendChild(s);
+  b.appendChild(h('small','',v>=o?'Bravo, objectif atteint.':'Au rythme actuel : environ '+fr(proj)+' '+l+' à la fin du mois'+(proj>=o?' : objectif en vue.':'.')));g.appendChild(b)});c.appendChild(g)}
 /* quand viennent les visiteurs : jour de la semaine et heure */
 const JOURS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'],JOURS_L=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
 function quandCarte(ds){const c=$('#quand');c.replaceChildren();c.appendChild(h('h2','','Quand viennent tes visiteurs ?'));c.appendChild(h('p','sous-t',range+' derniers jours'));
