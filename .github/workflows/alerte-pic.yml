@@ -1,0 +1,35 @@
+name: Alerte de pic de visites
+
+on:
+  schedule:
+    - cron: '40 * * * *'     # chaque heure
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alerte-pic
+  cancel-in-progress: false
+
+jobs:
+  verif:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Chercher un pic et prévenir par e-mail
+        env:
+          GC_TOKEN: ${{ secrets.GOATCOUNTER_TOKEN }}
+          MAIL_TO: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/alerte-pic.js
+          if [ -f mail.txt ]; then
+            curl -sS --ssl-reqd --url 'smtp://smtp.gmail.com:587' --mail-from "$MAIL_TO" --mail-rcpt "$MAIL_TO" --user "$MAIL_TO:$GMAIL_APP_PASSWORD" --upload-file mail.txt
+            rm -f mail.txt
+            echo "Alerte envoyée."
+          fi

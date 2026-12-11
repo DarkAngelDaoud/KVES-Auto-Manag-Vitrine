@@ -51,6 +51,14 @@ RÉSUMÉ DU LUNDI PAR E-MAIL
      https://myaccount.google.com/apppasswords (la validation en deux étapes doit être activée).
    Pour tester tout de suite : onglet Actions > « Résumé hebdomadaire par e-mail » > Run workflow.
 
+BILAN DU MOIS, ALERTE DE PIC ET OBJECTIF
+   - Le 1er de chaque mois vers 8 h : bilan du mois écoulé par e-mail, comparé au mois d'avant, avec l'objectif.
+   - Chaque heure : si une publication fait venir d'un coup beaucoup de visiteurs (au moins 8 en 3 heures et
+     4 fois plus que d'habitude), un e-mail « pic de visites » part tout de suite. Une seule alerte par pic.
+   - Objectif du mois : modifie le fichier objectifs.json (crayon ✎ sur GitHub), par exemple
+     "visites_par_mois": 300 et "contacts_par_mois": 15. Le tableau et le bilan suivent tout seuls.
+   Ils utilisent les mêmes secrets GMAIL_USER et GMAIL_APP_PASSWORD que le résumé du lundi.
+
 5. SI QUELQUE CHOSE NE VA PAS
    - Les chiffres ne bougent plus depuis plus d'une journée : onglet Actions > « Mise à jour des statistiques GoatCounter »,
      regarde si les dernières exécutions sont rouges (le message dit pourquoi) ; sinon lance Run workflow.
