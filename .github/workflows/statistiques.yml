@@ -44,7 +44,7 @@ jobs:
             cat resp.json
           }
           TOTAL=$(get "stats/total?start=$S&end=$E" | jq '.total // 0')
-          HITS=$(get "stats/hits?start=$S&end=$E&limit=100" | jq '[(.hits // [])[] | {path, path_id, event, count, stats: [(.stats // [])[] | {day, daily}]}]')
+          HITS=$(get "stats/hits?start=$S&end=$E&limit=100" | jq '[(.hits // [])[] | {path, path_id, event, count, stats: [(.stats // [])[] | {day, daily, hourly}]}]')
           jq -n --arg updated "$E" --arg from "$S" --argjson total "$TOTAL" --argjson hits "$HITS" '{updated:$updated, from:$from, total:$total, hits:$hits}' > data.tmp.json
           # provenances par vitrine : 90 jours (refs) et aussi 7 et 30 jours pour suivre la période choisie
           for id in $(jq -r '.hits[] | select(.event|not) | .path_id' data.tmp.json); do
