@@ -18,7 +18,7 @@ const brut=async()=>{try{return await (await fetch('data.json?'+Date.now(),{cach
 let PW=null,CT=null,D=await brut();
 if(D&&D.ct){CT=D.ct;D=await ouvrir(D)}
 if(!D||!D.updated){$('#attente').hidden=false;$('#attente').textContent="En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";return}
-$('#attente').hidden=true;['.ctl','#courbe','#sources','#liens'].forEach(q=>{$(q).hidden=false});
+$('#attente').hidden=true;['.ctl','#courbe','#sources','#reseaux','#quand','#liens'].forEach(q=>{$(q).hidden=false});
 const SITES=[['all','Tout'],['auto','Auto-Manag'],['cm','Coach-Mass']],RANGES=[[7,'7 jours'],[30,'30 jours'],[90,'90 jours']];
 const match=(p,s)=>s==='all'||(s==='auto'&&/auto-manag/i.test(p))||(s==='cm'&&/coach-mass/i.test(p));
 const PREF='kves-tdb-filtres';let site='all',range=30;try{const p=JSON.parse(localStorage.getItem(PREF)||'{}');if(SITES.some(x=>x[0]===p.site))site=p.site;if(RANGES.some(x=>x[0]===p.range))range=p.range}catch(e){}
@@ -60,10 +60,11 @@ function draw(){
  kpi({lbl:'Visites · '+range+' jours',val:[tot],evo:avant?ecart(tot,prev):null,note:avant&&prev?'vs '+range+' j d’avant':'depuis le début du comptage',spark:spark(vals)});
  const auj=m[ds[ds.length-1]]||0,hier=m[ds[ds.length-2]]||0,dh=auj-hier;
  kpi({lbl:'Aujourd’hui',val:[auj],evo:[(dh>0?'+':dh<0?'−':'±')+Math.abs(dh),dh>0?'up':dh<0?'down':''],note:'vs hier ('+fr(hier)+')'});
- const prem=Object.keys(m).filter(d=>m[d]>0).sort()[0],actifs=Math.max(1,prem?ds.filter(d=>d>=prem).length:range),moy=tot/actifs;let rec=0,recJ=null;vals.forEach((v,i)=>{if(v>rec){rec=v;recJ=ds[i]}});
- kpi({lbl:'Moyenne par jour',val:[moy,'',moy<10?1:0],note:rec?'record : '+fr(rec)+' le '+new Date(recJ+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'}):'pas encore de record'});
+ /* contacts : clics sur WhatsApp et Appeler dans les vitrines (événements GoatCounter) */
+ const set=new Set(ds),ct={wa:0,tel:0};(D.hits||[]).forEach(x=>{if(!x.event||!match(x.path||'',site))return;const t=/whatsapp/i.test(x.path)?'wa':/appel/i.test(x.path)?'tel':null;if(!t)return;(x.stats||[]).forEach(d=>{if(set.has(d.day))ct[t]+=d.daily||0})});
+ const nc=ct.wa+ct.tel;kpi({lbl:'Contacts',val:[nc],note:nc?fr(ct.wa)+' WhatsApp · '+fr(ct.tel)+' appel'+(ct.tel>1?'s':'')+' · '+(tot?frd(nc/tot*100,1):'0')+' % des visites':'clics sur WhatsApp et Appeler'});
  kpi({lbl:'Réseaux sociaux',val:[pct(soc,stot),' %'],note:best?'1re source : '+best.nom+' ('+pct(best.count,stot)+' %)':'pas encore de provenance'});
- sourcesCarte(src,stot);courbe(ds,vals,m);lists();liensCarte();entete();
+ sourcesCarte(src,stot);courbe(ds,vals,m);lists();reseauxCarte(src);quandCarte(ds);liensCarte();entete();
 }
 /* compteurs qui défilent jusqu'à la nouvelle valeur */
 const CALME=matchMedia('(prefers-reduced-motion: reduce)').matches,AVANT={};
@@ -121,6 +122,27 @@ function lists(){const g=$('#lists');g.replaceChildren();const c=h('section','ca
  const cols=h('div','deux');LISTS.forEach(([key,title])=>{const a=siteList(key).filter(x=>x.count>0),tt=sum(a.map(x=>x.count)),b=h('div');b.appendChild(h('h3','',title));
   if(!a.length)b.appendChild(h('p','empty','Pas encore de données.'));else{const mx=a[0].count;a.slice(0,3).forEach(x=>{const r=h('div','row');r.appendChild(h('span','',key==='sizes'?x.id:lab(key,x)));r.appendChild(h('span','n',pct(x.count,tt)+' %'));r.appendChild(barre(x.count,mx,key==='sizes'?'#18B169':'#054571'));b.appendChild(r)})}
   cols.appendChild(b)});c.appendChild(cols);g.appendChild(c)}
+/* où publier en priorité : tous les réseaux, même ceux qui n'ont encore rien donné */
+function reseauxCarte(src){const c=$('#reseaux');c.replaceChildren();c.appendChild(h('h2','','Où publier en priorité ?'));
+ c.appendChild(h('p','sous-t','Visites venues de chaque réseau · '+(refsPeriode?range+' derniers jours':'90 derniers jours')));
+ const l=RS.map(([cle,nom])=>({nom,n:(src.find(x=>x.cle===cle)||{}).count||0})).sort((a,b)=>b.n-a.n),mx=Math.max(1,...l.map(x=>x.n)),tt=sum(l.map(x=>x.n));
+ const ol=h('ol','classement podium');l.filter(x=>x.n).forEach((x,i)=>{const li=h('li','row'+(x.n?'':' nul'));const t=h('span','nom');t.appendChild(h('span','rang',String(i+1)));t.appendChild(document.createTextNode(x.nom));li.appendChild(t);
+  const nn=h('span','n',x.n?fr(x.n):'—');if(x.n)nn.appendChild(h('small','',pct(x.n,tt)+' %'));li.appendChild(nn);li.appendChild(barre(x.n,mx,i===0&&x.n?'#18B169':'#054571'));ol.appendChild(li)});c.appendChild(ol);
+ const a=l.filter(x=>x.n),z=l.filter(x=>!x.n).map(x=>x.nom);
+ c.appendChild(h('p','note',a.length?('Publie d’abord sur '+a[0].nom+(a[1]?', puis '+a[1].nom:'')+'.'+(z.length?' Pas encore de visite via '+z.join(', ')+' : utilise leurs liens courts.':'')):'Pas encore de visite venue des réseaux : partage tes liens courts (en bas de page).'))}
+/* quand viennent les visiteurs : jour de la semaine et heure */
+const JOURS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'],JOURS_L=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
+function quandCarte(ds){const c=$('#quand');c.replaceChildren();c.appendChild(h('h2','','Quand viennent tes visiteurs ?'));c.appendChild(h('p','sous-t',range+' derniers jours'));
+ const set=new Set(ds),j=Array(7).fill(0),hr=Array(24).fill(0);let avecH=false;
+ (D.hits||[]).forEach(x=>{if(x.event||!match(x.path||'',site))return;(x.stats||[]).forEach(d=>{if(!set.has(d.day))return;const w=(new Date(d.day+'T00:00:00Z').getUTCDay()+6)%7;j[w]+=d.daily||0;if(Array.isArray(d.hourly)){avecH=true;d.hourly.forEach((v,i)=>{if(i<24)hr[i]+=v||0})}})});
+ if(!sum(j)){c.appendChild(h('p','empty','Pas encore de visites sur cette période.'));return}
+ const bj=j.indexOf(Math.max(...j)),bh=hr.indexOf(Math.max(...hr));
+ c.appendChild(h('p','moment',avecH&&sum(hr)?'Meilleur moment : le '+JOURS_L[bj]+', vers '+bh+' h':'Meilleur jour : le '+JOURS_L[bj]));
+ c.appendChild(h('h3','mini-t','Par jour de la semaine'));c.appendChild(mini(j,JOURS,bj));
+ c.appendChild(h('h3','mini-t','Par heure'));if(avecH)c.appendChild(mini(hr,hr.map((_,i)=>i%6===0?i+' h':''),bh));else c.appendChild(h('p','empty','Les heures s’afficheront après la prochaine mise à jour automatique.'))}
+function mini(v,lab,best){const n=v.length,W=300,H=74,mx=Math.max(1,...v),bw=W/n,s=el('svg',{class:'mini',viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':lab.map((l,i)=>(l||i+' h')+' : '+v[i]).join(', ')});
+ v.forEach((x,i)=>{const hh=Math.max(x?3:1.5,(H-18)*x/mx),r=el('rect',{x:i*bw+bw*.14,y:H-16-hh,width:bw*.72,height:hh,rx:Math.min(3,bw*.2),class:'bar '+(i===best&&x?'top':x?'':'vide')});r.style.animationDelay=(i*20)+'ms';r.appendChild(el('title',{},(lab[i]||i+' h')+' : '+fr(x)));s.appendChild(r);
+  if(lab[i])s.appendChild(el('text',{x:n>7?i*bw:i*bw+bw/2,y:H-3,'text-anchor':n>7?'start':'middle',class:'ax'},lab[i]))});return s}
 function liensCarte(){const c=$('#liens');c.replaceChildren();const sm=h('summary','','Tes liens à partager');c.appendChild(sm);
  const vs=site==='all'?['auto','cm']:[site];vs.forEach(v=>{if(vs.length>1)c.appendChild(h('h3','',COUL[v]));const l=h('div','liens');
   RS.filter(r=>r[2]).forEach(([,nom,court,col])=>{const u=URL_V[v]+court,r=h('div','lien-l');const d=h('i','pt');d.style.background=col;r.appendChild(d);r.appendChild(h('span','ln',nom));r.appendChild(h('code','',u.replace('https://','')));
