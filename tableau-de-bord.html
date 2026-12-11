@@ -15,10 +15,11 @@
 </head>
 <body>
 <header class="top">
-<div class="marque"><img src="img/icon.png" alt="Logo Auto Manag KVES" width="64" height="64"><div><h1>KVES Services &amp; Tech Stat</h1><p class="sous">Auto Manag KVES · Coach-Mass KVES</p></div></div>
-<div class="etat"><span id="direct" class="direct" hidden><i aria-hidden="true"></i><span id="auj"></span></span><p id="maj" class="mute">Chargement…</p><button id="actu" type="button" class="actu" hidden aria-label="Actualiser maintenant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button></div>
+<div class="marque"><img src="img/icon.png" alt="Logo Auto Manag KVES" width="44" height="44"><div><h1>KVES Services &amp; Tech Stat</h1><p class="sous">Auto Manag KVES · Coach-Mass KVES</p></div></div>
+<div class="etat"><span id="direct" class="direct" hidden><i aria-hidden="true"></i><span id="maj">Chargement…</span></span><button id="actu" type="button" class="actu" hidden aria-label="Actualiser maintenant" title="Actualiser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button></div>
 </header>
 <main>
+<p id="attente" class="mute attente">Chargement…</p>
 <form id="verrou" class="card verrou" hidden>
 <h2>Statistiques protégées</h2>
 <label for="vpw">Phrase secrète</label>
@@ -27,18 +28,18 @@
 <button type="submit">Ouvrir</button>
 <p id="vmsg" class="mute" role="alert"></p>
 </form>
-<div class="ctl" role="group" aria-label="Filtres">
+<div class="ctl" role="group" aria-label="Filtres" hidden>
 <div id="sites" class="seg"></div>
 <div id="range" class="seg"></div>
 </div>
 <section class="kpis" id="kpis" aria-live="polite"></section>
-<section class="card" id="sources" aria-live="polite"></section>
-<section class="card"><h2>Visites par jour</h2><div id="legende" class="legende"></div><div id="chart"><div id="bulle" class="bulle" hidden></div></div><p class="mute aide">Touche ou survole une barre pour voir le détail du jour.</p></section>
-<div id="lists"></div>
-<details class="card" id="liens"></details>
-<p class="mute foot">Données anonymes fournies par GoatCounter (sans cookie). Les liens de test (?ref=test…) ne sont pas comptés.</p>
-<p class="foot"><button id="vmoi" type="button" class="lien"></button></p>
-<p class="foot"><button id="voubli" type="button" class="lien">Oublier la phrase secrète sur cet appareil</button></p>
+<section class="card" id="courbe" hidden><div class="tete"><h2>Visites par jour</h2><div id="legende" class="legende"></div></div><div id="chart"><div id="bulle" class="bulle" hidden></div></div></section>
+<div class="grille"><section class="card" id="sources" aria-live="polite" hidden></section><div id="lists"></div></div>
+<details class="card" id="liens" hidden></details>
+<footer class="bas">
+<p>Données anonymes GoatCounter (sans cookie). Les liens de test (?ref=test…) ne sont pas comptés.</p>
+<p><button id="vmoi" type="button" class="lien"></button> · <button id="voubli" type="button" class="lien">Oublier la phrase secrète sur cet appareil</button></p>
+</footer>
 </main>
 <script src="tdb.js" defer></script>
 </body>
