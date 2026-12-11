@@ -1,0 +1,30 @@
+name: Résumé hebdomadaire par e-mail
+
+on:
+  schedule:
+    - cron: '0 7 * * 1'      # chaque lundi vers 8 h (heure du Maroc)
+  workflow_dispatch:          # bouton « Run workflow » pour tester
+
+permissions:
+  contents: read
+
+jobs:
+  envoi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Préparer et envoyer le résumé
+        env:
+          GC_TOKEN: ${{ secrets.GOATCOUNTER_TOKEN }}
+          MAIL_TO: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MAIL_TO:-}" ] || [ -z "${GMAIL_APP_PASSWORD:-}" ]; then echo "Ajoute les secrets GMAIL_USER et GMAIL_APP_PASSWORD (voir LISEZ-MOI.txt)."; exit 1; fi
+          node .github/scripts/resume-hebdo.js
+          curl -sS --ssl-reqd --url 'smtp://smtp.gmail.com:587' --mail-from "$MAIL_TO" --mail-rcpt "$MAIL_TO" --user "$MAIL_TO:$GMAIL_APP_PASSWORD" --upload-file mail.txt
+          rm -f mail.txt
+          echo "Résumé envoyé."
