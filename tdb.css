@@ -157,3 +157,20 @@ svg.jauge{display:block;width:100%;height:10px;margin-top:6px}
 svg.jauge .bk{fill:var(--soft)}svg.jauge .fg{fill:var(--navy)}svg.jauge .ok{fill:var(--green)}svg.jauge .rep{fill:var(--mute);opacity:.5}
 @media (prefers-color-scheme:dark){svg.jauge .fg{fill:#6E9CC4}}
 svg.jauge rect.fg,svg.jauge rect.ok{transform-box:fill-box;transform-origin:0 50%;animation:etire .7s cubic-bezier(.2,.8,.2,1) both}
+/* objectifs modifiables */
+.objectif .droite{display:flex;align-items:center;gap:12px}
+.modif,.obj-act .sec{font:inherit;font-size:13px;font-weight:650;border:1px solid var(--line);background:var(--card);color:var(--navy);border-radius:8px;padding:5px 12px;cursor:pointer}
+.modif:hover{border-color:var(--navy)}
+.prim{font:inherit;font-size:14px;font-weight:700;border:0;background:var(--navy);color:#fff;border-radius:9px;padding:8px 16px;cursor:pointer}
+.prim:disabled{opacity:.6}
+.obj-form{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+.obj-form label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
+.obj-form input{font:inherit;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+.obj-form input:focus{border-color:var(--navy);outline:none}
+.obj-form .partout,.obj-form .obj-act{grid-column:1/-1}
+.partout summary{font-size:13px;color:var(--navy);cursor:pointer;font-weight:600}
+.partout label{margin-top:8px}
+.obj-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.etat-obj:empty{display:none}
+@media (prefers-color-scheme:dark){.modif,.obj-act .sec,.partout summary{color:#cfe0ee}}
+@media (max-width:560px){.obj-form{grid-template-columns:1fr}}

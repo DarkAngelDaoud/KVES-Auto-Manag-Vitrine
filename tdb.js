@@ -134,14 +134,39 @@ function reseauxCarte(src){const c=$('#reseaux');c.replaceChildren();c.appendChi
 /* contacts (clics WhatsApp / Appeler) par réseau d'origine */
 function contactsReseaux(){const m={};(D.hits||[]).forEach(x=>{if(!x.event||!match(x.path||'',site)||!/whatsapp|appel/i.test(x.path||''))return;(x['refs'+range]||[]).forEach(r=>{const n=(r.name||'').trim().toLowerCase();if(TEST(n))return;const k=reseau(n);if(k)m[k]=(m[k]||0)+r.count})});return m}
 /* objectif du mois (fichier objectifs.json du dépôt), pour les deux vitrines */
-function objectifCarte(){const c=$('#objectif');c.replaceChildren();if(!OBJ||!(OBJ.visites_par_mois||OBJ.contacts_par_mois)){c.hidden=true;return}c.hidden=false;
+/* objectifs modifiables : enregistrés sur l'appareil, et dans objectifs.json (tous les appareils + bilan e-mail) si une clé GitHub est enregistrée */
+const OBJ_LOC='kves-objectifs',GH_KEY='kves-gh',GH_API='https://api.github.com/repos/DarkAngelDaoud/KVES-Auto-Manag-Vitrine/contents/objectifs.json';
+try{const l=JSON.parse(localStorage.getItem(OBJ_LOC)||'null');if(l&&l.visites_par_mois!=null)OBJ=l}catch(e){}
+let EDIT=false;
+const b64u=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+async function enregistrerPartout(o,cle){const hd={Authorization:'Bearer '+cle,Accept:'application/vnd.github+json'};
+ const r=await fetch(GH_API+'?ref=main',{headers:hd});if(!r.ok)throw new Error(r.status===401||r.status===403?'clé GitHub refusée':'GitHub '+r.status);const sha=(await r.json()).sha;
+ const p=await fetch(GH_API,{method:'PUT',headers:{...hd,'Content-Type':'application/json'},body:JSON.stringify({message:'Objectifs du mois modifiés depuis le tableau',sha,branch:'main',content:b64u(JSON.stringify(o,null,2)+'\n')})});
+ if(!p.ok)throw new Error(p.status===401||p.status===403?'clé GitHub refusée':'GitHub '+p.status)}
+function objectifForm(c){const f=h('form','obj-form');f.noValidate=true;const cle=(()=>{try{return localStorage.getItem(GH_KEY)||''}catch(e){return ''}})();
+ const champ=(lbl,val)=>{const l=h('label','',lbl);const i=document.createElement('input');i.type='number';i.min='0';i.step='1';i.inputMode='numeric';i.value=val||'';l.appendChild(i);f.appendChild(l);return i};
+ const iv=champ('Visites par mois',OBJ&&OBJ.visites_par_mois),ic=champ('Contacts par mois',OBJ&&OBJ.contacts_par_mois);
+ const d=h('details','partout');d.appendChild(h('summary','',cle?'Enregistré aussi pour tous tes appareils et le bilan e-mail ✓':'Appliquer aussi sur tous tes appareils et dans le bilan e-mail'));
+ const lk=h('label','','Clé GitHub (à coller une seule fois)');const ik=document.createElement('input');ik.type='password';ik.autocomplete='off';ik.placeholder=cle?'déjà enregistrée sur cet appareil':'github_pat_…';lk.appendChild(ik);d.appendChild(lk);
+ d.appendChild(h('p','note','Crée-la sur github.com > Settings > Developer settings > Fine-grained tokens : dépôt KVES-Auto-Manag-Vitrine seulement, permission « Contents : Read and write ». Elle reste sur cet appareil.'));
+ if(cle){const ou=h('button','lien','Oublier la clé sur cet appareil');ou.type='button';ou.onclick=()=>{try{localStorage.removeItem(GH_KEY)}catch(e){}objectifCarte()};d.appendChild(ou)}f.appendChild(d);
+ const bas=h('div','obj-act');const ok=h('button','prim','Enregistrer');ok.type='submit';const an=h('button','sec','Annuler');an.type='button';an.onclick=()=>{EDIT=false;objectifCarte()};bas.appendChild(ok);bas.appendChild(an);const msg=h('span','note');msg.setAttribute('role','status');bas.appendChild(msg);f.appendChild(bas);
+ f.addEventListener('submit',async ev=>{ev.preventDefault();const v=Math.max(0,parseInt(iv.value,10)||0),cc=Math.max(0,parseInt(ic.value,10)||0);if(!v&&!cc){msg.textContent='Indique au moins un objectif.';return}
+  const o={visites_par_mois:v,contacts_par_mois:cc};const k=ik.value.trim()||cle;OBJ=o;try{localStorage.setItem(OBJ_LOC,JSON.stringify(o))}catch(e){}
+  if(!k){EDIT=false;objectifCarte();$('#objectif .etat-obj').textContent='Enregistré sur cet appareil.';return}
+  ok.disabled=true;msg.textContent='Enregistrement…';try{await enregistrerPartout(o,k);try{if(ik.value.trim())localStorage.setItem(GH_KEY,k);localStorage.removeItem(OBJ_LOC)}catch(e){}EDIT=false;objectifCarte();$('#objectif .etat-obj').textContent='Enregistré partout ✓ (tableau et bilan e-mail)'}
+  catch(e){ok.disabled=false;msg.textContent='Enregistré sur cet appareil seulement : '+e.message+'.'}});
+ c.appendChild(f);iv.focus()}
+function objectifCarte(){const c=$('#objectif');c.replaceChildren();c.hidden=false;
+ const mod=h('button','modif',EDIT?'':'Modifier');mod.type='button';mod.hidden=EDIT;mod.onclick=()=>{EDIT=true;objectifCarte()};
+ if(EDIT||!OBJ||!(OBJ.visites_par_mois||OBJ.contacts_par_mois)){const t=h('div','tete');t.appendChild(h('h2','','Objectif du mois'));c.appendChild(t);if(EDIT)objectifForm(c);else{const b=h('button','prim','Fixer un objectif');b.type='button';b.onclick=()=>{EDIT=true;objectifCarte()};c.appendChild(b)}return}
  const now=new Date(),mois=iso(now).slice(0,7),jours=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,0)).getUTCDate(),jr=now.getUTCDate();
  const pm=perDay('all');let vis=0;for(const d in pm)if(d.startsWith(mois))vis+=pm[d];let con=0;(D.hits||[]).forEach(x=>{if(x.event&&/whatsapp|appel/i.test(x.path||''))(x.stats||[]).forEach(d=>{if(String(d.day).startsWith(mois))con+=d.daily||0})});
- const t=h('div','tete');t.appendChild(h('h2','','Objectif de '+now.toLocaleDateString('fr-FR',{month:'long',timeZone:'UTC'})));t.appendChild(h('span','sous-t','les deux vitrines · jour '+jr+' sur '+jours));c.appendChild(t);
+ const t=h('div','tete');t.appendChild(h('h2','','Objectif de '+now.toLocaleDateString('fr-FR',{month:'long',timeZone:'UTC'})));const dr=h('div','droite');dr.appendChild(h('span','sous-t','les deux vitrines · jour '+jr+' sur '+jours));dr.appendChild(mod);t.appendChild(dr);c.appendChild(t);
  const g=h('div','obj');[[vis,OBJ.visites_par_mois,'visites'],[con,OBJ.contacts_par_mois,'contacts']].forEach(([v,o,l])=>{if(!o)return;const b=h('div','ob'),p=Math.min(100,v/o*100),proj=Math.round(v/jr*jours);
   const l1=h('div','ol');l1.appendChild(h('b','',fr(v)+' / '+fr(o)+' '+l));l1.appendChild(h('span',v>=o?'evo up':proj>=o?'evo up':'evo',v>=o?'atteint ✓':Math.round(p)+' %'));b.appendChild(l1);
   const s=el('svg',{viewBox:'0 0 100 8',preserveAspectRatio:'none','aria-hidden':'true',class:'jauge'});s.appendChild(el('rect',{width:100,height:8,rx:4,class:'bk'}));s.appendChild(el('rect',{x:jr/jours*100-.4,width:.8,height:8,class:'rep'}));if(v)s.appendChild(el('rect',{width:Math.max(2,p),height:8,rx:4,class:v>=o||proj>=o?'ok':'fg'}));b.appendChild(s);
-  b.appendChild(h('small','',v>=o?'Bravo, objectif atteint.':'Au rythme actuel : environ '+fr(proj)+' '+l+' à la fin du mois'+(proj>=o?' : objectif en vue.':'.')));g.appendChild(b)});c.appendChild(g)}
+  b.appendChild(h('small','',v>=o?'Bravo, objectif atteint.':'Au rythme actuel : environ '+fr(proj)+' '+l+' à la fin du mois'+(proj>=o?' : objectif en vue.':'.')));g.appendChild(b)});c.appendChild(g);c.appendChild(h('p','note etat-obj',''))}
 /* quand viennent les visiteurs : jour de la semaine et heure */
 const JOURS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'],JOURS_L=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
 function quandCarte(ds){const c=$('#quand');c.replaceChildren();c.appendChild(h('h2','','Quand viennent tes visiteurs ?'));c.appendChild(h('p','sous-t',range+' derniers jours'));
