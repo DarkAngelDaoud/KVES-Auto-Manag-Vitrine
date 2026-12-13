@@ -8,11 +8,11 @@ const fr=n=>Number(n||0).toLocaleString('fr-FR');
 const b64=x=>Uint8Array.from(atob(x),ch=>ch.charCodeAt(0)),MEM='kves-stats-pw';
 async function dechiffrer(E,pw){const S=crypto.subtle,k=await S.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);const key=await S.deriveKey({name:'PBKDF2',salt:b64(E.salt),iterations:E.iter,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);return JSON.parse(new TextDecoder().decode(await S.decrypt({name:'AES-GCM',iv:b64(E.iv)},key,b64(E.ct))))}
 function ouvrir(E){return new Promise(res=>{const f=$('#verrou'),i=$('#vpw'),m=$('#vmsg'),c=$('#vmem');
-const essai=async(pw,auto)=>{try{const d=await dechiffrer(E,pw);PW=pw;if(c.checked&&!auto)try{localStorage.setItem(MEM,pw)}catch(e){}f.hidden=true;res(d)}catch(e){if(auto){try{localStorage.removeItem(MEM)}catch(_){}m.textContent=''}else m.textContent='Phrase secrète incorrecte.';f.hidden=false;i.focus()}};
+const essai=async(pw,auto)=>{try{const d=await dechiffrer(E,pw);PW=pw;if(c.checked&&!auto)try{sessionStorage.setItem(MEM,pw)}catch(e){}f.hidden=true;res(d)}catch(e){if(auto){try{sessionStorage.removeItem(MEM)}catch(_){}m.textContent=''}else m.textContent='Phrase secrète incorrecte.';f.hidden=false;i.focus()}};
 $('#attente').hidden=true;
 f.addEventListener('submit',ev=>{ev.preventDefault();m.textContent='Ouverture…';essai(i.value,false)});
-$('#voubli').addEventListener('click',()=>{try{localStorage.removeItem(MEM)}catch(e){}location.reload()});
-let mem=null;try{mem=localStorage.getItem(MEM)}catch(e){}
+$('#voubli').addEventListener('click',()=>{try{sessionStorage.removeItem(MEM);localStorage.removeItem(MEM)}catch(e){}location.reload()});
+let mem=null;try{localStorage.removeItem(MEM);mem=sessionStorage.getItem(MEM)}catch(e){}
 if(mem)essai(mem,true);else{f.hidden=false;i.focus()}})}
 const brut=async()=>{try{return await (await fetch('data.json?'+Date.now(),{cache:'no-store'})).json()}catch(e){return null}};
 let PW=null,CT=null,D=await brut(),OBJ=null;try{OBJ=await (await fetch('objectifs.json?'+Date.now(),{cache:'no-store'})).json()}catch(e){}
@@ -143,18 +143,18 @@ async function enregistrerPartout(o,cle){const hd={Authorization:'Bearer '+cle,A
  const r=await fetch(GH_API+'?ref=main',{headers:hd});if(!r.ok)throw new Error(r.status===401||r.status===403?'clé GitHub refusée':'GitHub '+r.status);const sha=(await r.json()).sha;
  const p=await fetch(GH_API,{method:'PUT',headers:{...hd,'Content-Type':'application/json'},body:JSON.stringify({message:'Objectifs du mois modifiés depuis le tableau',sha,branch:'main',content:b64u(JSON.stringify(o,null,2)+'\n')})});
  if(!p.ok)throw new Error(p.status===401||p.status===403?'clé GitHub refusée':'GitHub '+p.status)}
-function objectifForm(c){const f=h('form','obj-form');f.noValidate=true;const cle=(()=>{try{return localStorage.getItem(GH_KEY)||''}catch(e){return ''}})();
+function objectifForm(c){const f=h('form','obj-form');f.noValidate=true;const cle=(()=>{try{return (()=>{try{localStorage.removeItem(GH_KEY);return sessionStorage.getItem(GH_KEY)}catch(e){return ''}})()||''}catch(e){return ''}})();
  const champ=(lbl,val)=>{const l=h('label','',lbl);const i=document.createElement('input');i.type='number';i.min='0';i.step='1';i.inputMode='numeric';i.value=val||'';l.appendChild(i);f.appendChild(l);return i};
  const iv=champ('Visites par mois',OBJ&&OBJ.visites_par_mois),ic=champ('Contacts par mois',OBJ&&OBJ.contacts_par_mois);
  const d=h('details','partout');d.appendChild(h('summary','',cle?'Enregistré aussi pour tous tes appareils et le bilan e-mail ✓':'Appliquer aussi sur tous tes appareils et dans le bilan e-mail'));
  const lk=h('label','','Clé GitHub (à coller une seule fois)');const ik=document.createElement('input');ik.type='password';ik.autocomplete='off';ik.placeholder=cle?'déjà enregistrée sur cet appareil':'github_pat_…';lk.appendChild(ik);d.appendChild(lk);
  d.appendChild(h('p','note','Crée-la sur github.com > Settings > Developer settings > Fine-grained tokens : dépôt KVES-Auto-Manag-Vitrine seulement, permission « Contents : Read and write ». Elle reste sur cet appareil.'));
- if(cle){const ou=h('button','lien','Oublier la clé sur cet appareil');ou.type='button';ou.onclick=()=>{try{localStorage.removeItem(GH_KEY)}catch(e){}objectifCarte()};d.appendChild(ou)}f.appendChild(d);
+ if(cle){const ou=h('button','lien','Oublier la clé sur cet appareil');ou.type='button';ou.onclick=()=>{try{sessionStorage.removeItem(GH_KEY);localStorage.removeItem(GH_KEY)}catch(e){}objectifCarte()};d.appendChild(ou)}f.appendChild(d);
  const bas=h('div','obj-act');const ok=h('button','prim','Enregistrer');ok.type='submit';const an=h('button','sec','Annuler');an.type='button';an.onclick=()=>{EDIT=false;objectifCarte()};bas.appendChild(ok);bas.appendChild(an);const msg=h('span','note');msg.setAttribute('role','status');bas.appendChild(msg);f.appendChild(bas);
  f.addEventListener('submit',async ev=>{ev.preventDefault();const v=Math.max(0,parseInt(iv.value,10)||0),cc=Math.max(0,parseInt(ic.value,10)||0);if(!v&&!cc){msg.textContent='Indique au moins un objectif.';return}
   const o={visites_par_mois:v,contacts_par_mois:cc};const k=ik.value.trim()||cle;OBJ=o;try{localStorage.setItem(OBJ_LOC,JSON.stringify(o))}catch(e){}
   if(!k){EDIT=false;objectifCarte();$('#objectif .etat-obj').textContent='Enregistré sur cet appareil.';return}
-  ok.disabled=true;msg.textContent='Enregistrement…';try{await enregistrerPartout(o,k);try{if(ik.value.trim())localStorage.setItem(GH_KEY,k);localStorage.removeItem(OBJ_LOC)}catch(e){}EDIT=false;objectifCarte();$('#objectif .etat-obj').textContent='Enregistré partout ✓ (tableau et bilan e-mail)'}
+  ok.disabled=true;msg.textContent='Enregistrement…';try{await enregistrerPartout(o,k);try{if(ik.value.trim())sessionStorage.setItem(GH_KEY,k);localStorage.removeItem(OBJ_LOC)}catch(e){}EDIT=false;objectifCarte();$('#objectif .etat-obj').textContent='Enregistré partout ✓ (tableau et bilan e-mail)'}
   catch(e){ok.disabled=false;msg.textContent='Enregistré sur cet appareil seulement : '+e.message+'.'}});
  c.appendChild(f);iv.focus()}
 function objectifCarte(){const c=$('#objectif');c.replaceChildren();c.hidden=false;
