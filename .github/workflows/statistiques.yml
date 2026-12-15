@@ -89,10 +89,13 @@ jobs:
           set -euo pipefail
           git config user.name "KVES stats bot"
           git config user.email "actions@users.noreply.github.com"
+          # Sauvegarder le fichier chiffré hors du dépôt avant de changer de branche.
+          # La récupération initiale depuis stats-data peut avoir rendu data.json différent de main.
           cp data.json "$RUNNER_TEMP/kves-data.json"
           if git ls-remote --exit-code --heads origin stats-data >/dev/null 2>&1; then
             git fetch origin stats-data:refs/remotes/origin/stats-data
-            git checkout -B stats-data origin/stats-data
+            # -f écarte la copie de travail, déjà sauvegardée dans RUNNER_TEMP.
+            git checkout -f -B stats-data origin/stats-data
           else
             git checkout --orphan stats-data
             git rm -rf --cached .
