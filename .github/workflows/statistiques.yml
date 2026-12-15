@@ -35,11 +35,9 @@ jobs:
               git show origin/stats-data:data.json > data.json
             else
               echo "La branche stats-data existe sans data.json ; une première version sera créée."
-              rm -f data.json
             fi
           else
             echo "La branche stats-data n'existe pas encore ; une première version sera créée."
-            rm -f data.json
           fi
 
       - name: Récupérer les chiffres sur GoatCounter
