@@ -26,6 +26,20 @@ jobs:
         with:
           node-version: 22
 
+      - name: Récupérer le fichier data.json depuis stats-data
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin stats-data >/dev/null 2>&1; then
+            git fetch origin stats-data:refs/remotes/origin/stats-data
+            if git cat-file -e origin/stats-data:data.json 2>/dev/null; then
+              git show origin/stats-data:data.json > data.json
+            else
+              echo "La branche stats-data existe sans data.json ; une première version sera créée."
+            fi
+          else
+            echo "La branche stats-data n'existe pas encore ; une première version sera créée."
+          fi
+
       - name: Récupérer les chiffres sur GoatCounter
         env:
           GC_TOKEN: ${{ secrets.GOATCOUNTER_TOKEN }}
@@ -70,9 +84,24 @@ jobs:
           node .github/scripts/chiffrer-stats.js data.tmp.json data.json
           rm -f data.tmp.json data.next.json resp.json
 
-      - name: Enregistrer le fichier data.json
+      - name: Enregistrer le fichier data.json sur stats-data
         run: |
+          set -euo pipefail
           git config user.name "KVES stats bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data.json
-          git diff --cached --quiet || (git commit -m "Mise à jour des statistiques" && git pull --rebase -q && git push)
+          cp data.json "$RUNNER_TEMP/kves-data.json"
+          if git ls-remote --exit-code --heads origin stats-data >/dev/null 2>&1; then
+            git fetch origin stats-data:refs/remotes/origin/stats-data
+            git checkout -B stats-data origin/stats-data
+          else
+            git checkout --orphan stats-data
+            git rm -rf --cached .
+          fi
+          cp "$RUNNER_TEMP/kves-data.json" data.json
+          git add -- data.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Mise à jour des statistiques"
+            git push origin stats-data
+          else
+            echo "Statistiques inchangées : aucun commit nécessaire."
+          fi

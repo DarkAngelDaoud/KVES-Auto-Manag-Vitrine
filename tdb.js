@@ -14,7 +14,7 @@ f.addEventListener('submit',ev=>{ev.preventDefault();m.textContent='Ouverture…
 $('#voubli').addEventListener('click',()=>{try{sessionStorage.removeItem(MEM);localStorage.removeItem(MEM)}catch(e){}location.reload()});
 let mem=null;try{localStorage.removeItem(MEM);mem=sessionStorage.getItem(MEM)}catch(e){}
 if(mem)essai(mem,true);else{f.hidden=false;i.focus()}})}
-const brut=async()=>{try{return await (await fetch('data.json?'+Date.now(),{cache:'no-store'})).json()}catch(e){return null}};
+const brut=async()=>{try{const r=await fetch('https://raw.githubusercontent.com/DarkAngelDaoud/KVES-Auto-Manag-Vitrine/stats-data/data.json?'+Date.now(),{cache:'no-store'});if(r.ok)return await r.json()}catch(e){}try{return await (await fetch('data.json?'+Date.now(),{cache:'no-store'})).json()}catch(e){return null}};
 let PW=null,CT=null,D=await brut(),OBJ=null;try{OBJ=await (await fetch('objectifs.json?'+Date.now(),{cache:'no-store'})).json()}catch(e){}
 if(D&&D.ct){CT=D.ct;D=await ouvrir(D)}
 if(!D||!D.updated){$('#attente').hidden=false;$('#attente').textContent="En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";return}
