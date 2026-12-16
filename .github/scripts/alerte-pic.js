@@ -15,17 +15,17 @@ const RS = [[/whatsapp-?(pro|business)|w4b/, 'WhatsApp Business'], [/whatsapp|wa
 const nomSource = n => { if (!n) return 'Accès direct'; for (const [re, nom] of RS) if (re.test(n)) return nom; if (/^qr/.test(n)) return 'QR code'; if (/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|qwant)\./.test(n)) return 'Recherche'; return n.replace(/^www\./, ''); };
 (async () => {
   const now = new Date(); now.setUTCMinutes(0, 0, 0); now.setTime(now.getTime() + H); // jusqu'à la fin de l'heure en cours
-  const cur = (await get('/stats/hits?' + q(new Date(now - 3 * H), now))).hits || [];
+  const cur = (await get('stats/hits?' + q(new Date(now - 3 * H), now))).hits || [];
   const nCur = visites(cur);
-  const nPrev = visites((await get('/stats/hits?' + q(new Date(now - 4 * H), new Date(now - H)))).hits);
-  const nBase = visites((await get('/stats/hits?' + q(new Date(now - 7 * 24 * H), new Date(now - 3 * H)))).hits);
+  const nPrev = visites((await get('stats/hits?' + q(new Date(now - 4 * H), new Date(now - H)))).hits);
+  const nBase = visites((await get('stats/hits?' + q(new Date(now - 7 * 24 * H), new Date(now - 3 * H)))).hits);
   const habitude = nBase / (7 * 24 / 3 - 1), seuil = Math.max(SEUIL_MIN, Math.ceil(FACTEUR * habitude));
   console.log(`3 dernières heures : ${nCur} visites (heure d'avant : ${nPrev}), habitude ${habitude.toFixed(1)}, seuil ${seuil}`);
   if (nCur < seuil || nPrev >= seuil) { console.log('Pas de nouveau pic.'); return; }
   const src = new Map(), par = [];
   for (const h of cur.filter(h => !h.event && h.count)) {
     par.push(`- ${/coach-mass/i.test(h.path) ? 'Coach-Mass KVES' : /auto-manag/i.test(h.path) ? 'Auto Manag KVES' : h.path} : ${h.count}`);
-    const r = await get(`/stats/hits/${h.path_id}?` + q(new Date(now - 3 * H), now));
+    const r = await get(`stats/hits/${h.path_id}?` + q(new Date(now - 3 * H), now));
     for (const x of r.refs || []) { const n = (x.name || '').trim().toLowerCase(); if (/^test/.test(n)) continue; const k = nomSource(n); src.set(k, (src.get(k) || 0) + x.count); }
   }
   const top = [...src].sort((a, b) => b[1] - a[1])[0];
