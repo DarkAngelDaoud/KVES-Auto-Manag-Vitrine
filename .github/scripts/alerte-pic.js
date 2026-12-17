@@ -8,7 +8,17 @@ const B = 'https://kvesservicisesandtech.goatcounter.com/api/v0', T = process.en
 const SEUIL_MIN = 8, FACTEUR = 4, H = 36e5;
 if (!T || !A) { console.error('Secrets manquants : GOATCOUNTER_TOKEN, GMAIL_USER.'); process.exit(1); }
 const pause = ms => new Promise(r => setTimeout(r, ms));
-async function get(p) { await pause(700); const r = await fetch(B + p, { headers: { Authorization: 'Bearer ' + T, 'Content-Type': 'application/json' } }); if (!r.ok) throw new Error('GoatCounter ' + r.status + ' sur ' + p); return r.json(); }
+async function get(p) {
+  for (let i = 0; i < 3; i++) {
+    await pause(i === 0 ? 700 : 1500 * (i + 1));
+    const r = await fetch(B + p, { headers: { Authorization: 'Bearer ' + T, 'Content-Type': 'application/json' } });
+    if (r.ok) return r.json();
+    if (![404, 429, 500, 502, 503, 504].includes(r.status) || i === 2) {
+      if (r.status === 404) { console.warn('GoatCounter 404 persistant sur ' + p + ' (fenêtre ignorée).'); return { hits: [], refs: [] }; }
+      throw new Error('GoatCounter ' + r.status + ' sur ' + p);
+    }
+  }
+}
 const t = d => d.toISOString().slice(0, 19) + 'Z', q = (a, b) => `start=${t(a)}&end=${t(b)}&limit=100`;
 const visites = l => (l || []).filter(h => !h.event).reduce((s, h) => s + (h.count || 0), 0);
 const RS = [[/whatsapp-?(pro|business)|w4b/, 'WhatsApp Business'], [/whatsapp|wa\.me/, 'WhatsApp'], [/facebook|fb\.(me|com)|^fb$/, 'Facebook'], [/instagram/, 'Instagram'], [/linkedin|lnkd\.in/, 'LinkedIn'], [/snapchat|^snap$/, 'Snapchat'], [/tiktok/, 'TikTok']];
