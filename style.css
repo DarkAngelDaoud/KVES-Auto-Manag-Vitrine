@@ -57,7 +57,7 @@ footer a{color:var(--navy)}
 .bars i:nth-child(1){--h:30%}.bars i:nth-child(2){--h:45%}.bars i:nth-child(3){--h:38%}.bars i:nth-child(4){--h:60%}.bars i:nth-child(5){--h:52%}.bars i:nth-child(6){--h:70%}.bars i:nth-child(7){--h:64%}.bars i:nth-child(8){--h:80%}.bars i:nth-child(9){--h:74%}.bars i:nth-child(10){--h:90%}.bars i:nth-child(11){--h:84%}.bars i:nth-child(12){--h:100%;background:var(--green)}
 .sc.on .bars i:nth-child(2){animation-delay:.1s}.sc.on .bars i:nth-child(3){animation-delay:.2s}.sc.on .bars i:nth-child(4){animation-delay:.3s}.sc.on .bars i:nth-child(5){animation-delay:.4s}.sc.on .bars i:nth-child(6){animation-delay:.5s}.sc.on .bars i:nth-child(7){animation-delay:.6s}.sc.on .bars i:nth-child(8){animation-delay:.7s}.sc.on .bars i:nth-child(9){animation-delay:.8s}.sc.on .bars i:nth-child(10){animation-delay:.9s}.sc.on .bars i:nth-child(11){animation-delay:1s}.sc.on .bars i:nth-child(12){animation-delay:1.1s}
 @keyframes grow{from{height:0}to{height:var(--h)}}
-.stamp{position:absolute;right:16px;bottom:70px;border:3px solid var(--green);color:var(--green);font-weight:900;border-radius:10px;padding:4px 12px;transform:rotate(-12deg);opacity:0;font-size:20px}
+.stamp{position:absolute;right:16px;bottom:70px;border:3px solid #0B6B3E;color:#0B6B3E;font-weight:900;border-radius:10px;padding:4px 12px;transform:rotate(-12deg);opacity:0;font-size:20px}
 .sc.on .stamp{animation:stamp .5s 3s both}
 @keyframes stamp{from{opacity:0;transform:rotate(-12deg) scale(2.2)}to{opacity:1;transform:rotate(-12deg) scale(1)}}
 .btn2{display:block;text-align:center;background:var(--green);color:#04301d;font-weight:800;border-radius:99px;padding:9px;font-size:14px;margin-top:10px}
