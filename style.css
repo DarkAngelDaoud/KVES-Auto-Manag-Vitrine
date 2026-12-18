@@ -108,3 +108,46 @@ footer .kves{display:inline-block;margin:0 0 14px}footer .kves img{display:block
 .vid video.vmain{max-width:360px;aspect-ratio:9/16;border-radius:16px}
 .vune figcaption{color:#d6e6f1;font-weight:700;margin-top:10px;font-size:15px;line-height:1.3}
 .contact{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:10px 0 30px}.contact .btn{min-width:170px;text-align:center}.contact .tel{background:transparent;color:inherit;border:2px solid var(--green)}
+
+/* ===== 2026-12 : thème commun KVES, aligné sur l'accueil d'Auto Manag KVES (« Tableau clair ») ===== */
+:root{--navy:#054571;--dark:#073556;--green:#0B6B3E;--ongreen:#fff;--bg:#EEF3F7;--card:#fff;--line:#DCE4EC;--text:#13202D;--mute:#4F6172;--pri:#054571;--acc:#3DD68C;--okbg:#E1F5EA;--sh:0 1px 2px rgba(5,69,113,.08)}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h2,.vid h2,.who h2,.demo h2,.vid .vh,.dtext h3{color:var(--pri);letter-spacing:-.02em}
+.who h2 b,.dtext h3 b{color:var(--green)}
+.hero{background:var(--navy);max-width:980px;margin:16px auto 0;border-radius:22px;padding:40px 22px 36px}
+.hero h1{letter-spacing:-.02em}.hero h1 b{color:var(--acc)}
+.hero p,.hero .note{color:#C9DDEC}
+.hero img.logo{box-shadow:none}
+.hero .btn{background:var(--acc);color:#04243F}
+.btn{background:var(--green);color:var(--ongreen);border-radius:14px;font-weight:700}
+.contact .tel{color:var(--pri);border-color:var(--pri)}
+a:focus-visible,.btn:focus-visible,.dctl button:focus-visible,.vlang button:focus-visible{outline-color:var(--pri)}
+.hero a:focus-visible{outline-color:#fff}
+.who,.vid,.demo{background:none;color:var(--text);padding:40px 20px 10px}
+.demo .sub,.dtext p,.ex2,.ex3,.vid p{color:var(--mute)}
+.vgrid figcaption,.vune figcaption{color:var(--text)}
+.vtag{color:var(--green)}
+.vid video,.vid .vgrid video,.vgrid video{box-shadow:var(--sh);border-radius:16px}
+.vlang button{color:var(--pri);border-color:var(--field,#7A8B9B);background:var(--card)}
+.vlang button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.pc,.feat div,.steps{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh)}
+.pc figcaption b,.feat b{color:var(--text)}.pc figcaption span{color:var(--mute)}
+.pc .av img:first-child{box-shadow:0 0 0 4px var(--okbg)}.pc .ob{box-shadow:none}
+.shots img{box-shadow:var(--sh);border-color:#13202D}
+.dtext .dnum{background:var(--okbg);color:var(--green)}
+.dctl button{border-color:#7A8B9B}.dctl button[aria-current="true"]{background:var(--green);border-color:var(--green)}
+.dctl .pp{color:var(--pri)}
+.dprog{background:var(--line)}
+footer a{color:var(--pri)}
+/* l'écran du téléphone montre toujours l'appli en clair */
+.phone{--green:#0B6B3E;--ongreen:#fff;--bg:#EEF3F7;--text:#13202D;--mute:#4F6172;--navy:#054571;box-shadow:var(--sh);border-color:#13202D;color:#13202D}
+.card2,.chips span{box-shadow:var(--sh);border:1px solid #DCE4EC}
+.btn2,.pills span.on{color:#fff}.btn2{border-radius:12px}
+.gauge i{background:#18B169}
+.ring{border-top-color:#18B169}.dots2 i.f{background:#18B169}
+@media (prefers-color-scheme:dark){
+:root{--bg:#0B1621;--card:#122030;--line:#223447;--text:#E8EEF4;--mute:#9DB2C4;--pri:#6FB4E8;--green:#6FE0A6;--ongreen:#04243F;--okbg:#12382A;--sh:0 1px 2px rgba(0,0,0,.4);color-scheme:dark}
+.hero{background:#0A2A47}
+footer .kves img{background:#fff;border-radius:12px;padding:8px}
+}
+@media (max-width:1012px){.hero{margin:12px 12px 0}}
