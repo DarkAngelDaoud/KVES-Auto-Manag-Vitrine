@@ -207,3 +207,18 @@ html{scroll-padding-top:16px}body{overflow-x:clip}
 .js .apparait{opacity:0;transform:translateY(22px);transition:opacity .6s,transform .6s}.js .apparait.vu{opacity:1;transform:none}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* ===== Thème de fête temporaire (fete.js) : mêmes décors et mêmes dates que les applis KVES ===== */
+:root[data-fete=neige]{--fbg:#BFDDF0;--ffg:#0A2A47;--fmu:#2F4C63;--ftr:rgba(5,69,113,.2);--fpr:#0B6B3E;--ftk:#B45309;--fvo:#0A2A47;--fbt:#0B6B3E;--fbf:#fff;--fsol:#F7FBFE}
+:root[data-fete=zellige]{--fbg:#07402E;--ffg:#fff;--fmu:#CFE6DB;--ftr:rgba(255,255,255,.2);--fpr:#F2C14E;--ftk:#fff;--fvo:#F9DC93;--fbt:#F2C14E;--fbf:#07321F}
+:root[data-fete=feux]{--fbg:#04304F;--ffg:#fff;--fmu:#C9DDEC;--ftr:rgba(255,255,255,.2);--fpr:#3DD68C;--ftk:#FFD27A;--fvo:#FFD27A;--fbt:#FFD27A;--fbf:#04304F}
+:root[data-fete=neige][data-theme=nuit]{--fbg:#12324C;--ffg:#fff;--fmu:#C9DDEC;--ftr:rgba(255,255,255,.22);--fpr:#3DD68C;--ftk:#FFD27A;--fvo:#fff;--fsol:#1D4766}
+@media (prefers-color-scheme:dark){:root[data-fete=neige]{--fbg:#12324C;--ffg:#fff;--fmu:#C9DDEC;--ftr:rgba(255,255,255,.22);--fpr:#3DD68C;--ftk:#FFD27A;--fvo:#fff;--fsol:#1D4766}}
+:root[data-fete=neige] .hero{background:radial-gradient(90% 100% at 50% 100%,var(--fsol) 0 98%,transparent) center bottom/100% 26px no-repeat,url(img/fete-neige.svg) left 44% bottom 4px/300px auto no-repeat,var(--fbg)}
+:root[data-fete=zellige] .hero{background:url(img/fete-zellige.svg) left 0 top/230px auto no-repeat,var(--fbg)}
+:root[data-fete=feux] .hero{background:url(img/fete-toits.svg) left bottom/auto 44px repeat-x,url(img/fete-feux.svg) left 46% top/300px auto no-repeat,var(--fbg)}
+:root[data-fete] .hero :is(h1,p,.note){color:var(--ffg)}:root[data-fete] .hero h1 b{color:var(--fpr)}
+:root[data-fete] .hero .btn{background:var(--fbt);color:var(--fbf)}
+.hero .fetev{display:table;margin:14px 0 0;font-size:17px;font-weight:700;padding:5px 14px;border-radius:99px;background:var(--fvo);color:var(--fbg)}:root[data-fete] .hero .fetev{color:var(--fbg)}
+@media (min-width:800px){:root[data-fete=neige] .hero{background-size:100% 26px,520px auto,auto;background-position:center bottom,right bottom 4px,0 0}:root[data-fete=zellige] .hero{background-size:300px auto,auto;background-position:right top,0 0}:root[data-fete=feux] .hero{background-size:auto 44px,420px auto,auto;background-position:left bottom,right top,0 0}}
+@media (max-width:799px){.hero .fetev{margin-inline:auto}:root[data-fete=zellige] .hero{background-size:110px auto,auto;background-position:right top,0 0}:root[data-fete=neige] .hero{background-size:100% 26px,190px auto,auto;background-position:center bottom,right bottom 4px,0 0}:root[data-fete=feux] .hero{background-size:auto 44px,170px auto,auto;background-position:left bottom,right top,0 0}}
