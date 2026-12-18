@@ -1,7 +1,7 @@
 /* KVES Services & Tech Stat · couleurs du logo KVES Services & Tech : bleu #054571, vert #18B169, blanc */
-:root{--navy:#054571;--navy2:#054571;--navy3:#054571;--green:#18B169;--green-d:#0f8a50;--bg:#F4F7F9;--card:#fff;--line:#E2E9EE;--text:#0B2B45;--mute:#5A7184;--soft:#EDF3F7;
- --auto:#18B169;--cm:#054571;--r:18px;--ombre:0 1px 2px rgba(8,53,90,.06),0 8px 24px rgba(8,53,90,.06)}
-@media (prefers-color-scheme:dark){:root{--bg:#04192b;--card:#08273f;--line:#123a5a;--text:#E8F1F8;--mute:#93AEC4;--soft:#0d3352;--cm:#6E9CC4;--ombre:none}.top .sous{color:#5A7184}.direct{background:#EDF3F7;color:#054571}}
+:root{--navy:#054571;--navy2:#054571;--navy3:#054571;--green:#18B169;--green-d:#0f8a50;--bg:#EEF3F7;--card:#fff;--line:#DCE4EC;--text:#13202D;--mute:#4F6172;--soft:#EDF3F7;
+ --auto:#18B169;--cm:#054571;--r:18px;--ombre:0 1px 2px rgba(5,69,113,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#0B1621;--card:#122030;--line:#223447;--text:#E8EEF4;--mute:#9DB2C4;--soft:#1B2B3A;--cm:#6FB4E8;--ombre:none}.top .sous{color:#5A7184}.direct{background:#EDF3F7;color:#054571}}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;-webkit-font-smoothing:antialiased}
 b,.num{font-variant-numeric:tabular-nums}
