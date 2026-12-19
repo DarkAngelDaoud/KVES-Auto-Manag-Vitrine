@@ -12,6 +12,7 @@ L'application elle-même est dans le dépôt [Auto-Manag-KVES](https://github.co
 | `img/`, `video/` | Captures, logos et vidéo de présentation |
 | `video/mode-emploi/`, `videos.js` | Galerie de vidéos verticales (FR / arabe), au même format que la vitrine Coach-Mass |
 | `outils/preparer-video.sh` | Convertit une nouvelle vidéo au format de la galerie (720×1280, vignette 540×960) |
+| `sitemap.xml` | Plan du site pour les moteurs de recherche |
 | `tableau-de-bord.html`, `tdb.js`, `tdb.css` | Tableau de bord des visites, **protégé par une phrase secrète** |
 | `data.json` | Statistiques de visites **chiffrées** (illisibles sans la phrase secrète) |
 | `.github/workflows/statistiques.yml` | Met à jour `data.json` toutes les 6 heures depuis GoatCounter |
