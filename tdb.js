@@ -31,6 +31,9 @@ const TEST=n=>/^test/i.test(String(n||'').trim());
 /* contacts : clics sur WhatsApp, Appeler et E-mail dans les vitrines (événements GoatCounter) */
 const typeContact=p=>/whatsapp/i.test(p||'')?'wa':/appel/i.test(p||'')?'tel':/e-?mail/i.test(p||'')?'mail':null;
 function contacts(s,ds){const set=new Set(ds),c={wa:0,tel:0,mail:0};(D.hits||[]).forEach(x=>{const t=x.event&&match(x.path||'',s)&&typeContact(x.path);if(t)(x.stats||[]).forEach(d=>{if(set.has(d.day))c[t]+=d.daily||0})});c.n=c.wa+c.tel+c.mail;return c}
+/* clics sur « Ouvrir l'application » : comptés depuis le soir du 19 décembre 2026 ; le taux part du premier jour complet, le 20 */
+const DEB_APPLI='2026-12-19';
+function appli(s,ds){const m=perDay(s),u=ds.filter(d=>d>=DEB_APPLI),set=new Set(u),v=sum(u.filter(d=>d>DEB_APPLI).map(d=>m[d]||0));let n=0,nt=0;(D.hits||[]).forEach(x=>{if(x.event&&match(x.path||'',s)&&/-appli$/i.test(x.path||''))(x.stats||[]).forEach(d=>{if(set.has(d.day)){n+=d.daily||0;if(d.day>DEB_APPLI)nt+=d.daily||0}})});return{n,taux:v?nt/v*100:null}}
 const COUL={auto:'Auto-Manag',cm:'Coach-Mass'};
 function perDay(s){if(s==='all'){const a=perDay('auto'),c=perDay('cm'),m={};for(const k in a)m[k]=(m[k]||0)+a[k];for(const k in c)m[k]=(m[k]||0)+c[k];return m}const m={};(D.hits||[]).forEach(x=>{if(x.event||!match(x.path||'',s))return;(x.stats||[]).forEach(d=>{m[d.day]=(m[d.day]||0)+(d.daily||0)})});return m}
 const iso=d=>d.toISOString().slice(0,10);
@@ -69,6 +72,7 @@ function draw(){
  kpi({lbl:'Aujourd’hui',val:[auj],evo:[(dh>0?'+':dh<0?'−':'±')+Math.abs(dh),dh>0?'up':dh<0?'down':''],note:'vs hier ('+fr(hier)+')'});
  const ct=contacts(site,ds),nc=ct.n,pl=(n,m)=>fr(n)+' '+m+(n>1&&m!=='WhatsApp'?'s':'');
  kpi({lbl:'Contacts',val:[nc],evo:avant?ecart(nc,contacts(site,prevDs).n):null,note:nc?[[ct.wa,'WhatsApp'],[ct.tel,'appel'],[ct.mail,'e-mail']].filter(x=>x[0]).map(x=>pl(...x)).join(' · '):'clics sur WhatsApp, Appeler et E-mail'});
+ const ap=appli(site,ds);kpi({lbl:'Vers l’application',val:[ap.n],note:ap.taux!=null?frd(Math.min(100,ap.taux),0)+' % des visites'+(ds[0]<=DEB_APPLI?' depuis le 20 déc.':''):'clics comptés depuis le 19 déc.'});
  objectifCarte();
  kpi({lbl:'Réseaux sociaux',val:[pct(soc,stot),' %'],note:best?'1re source : '+best.nom+' ('+pct(best.count,stot)+' %)':'pas encore de provenance'});
  compareCarte(ds,avant?prevDs:null);sourcesCarte(src,stot);courbe(ds,vals,m);lists();reseauxCarte(src);quandCarte(ds);liensCarte();entete();
@@ -83,15 +87,16 @@ function compareCarte(ds,prevDs){const c=$('#compare');c.hidden=false;c.replaceC
  tb.appendChild(tr('Visites par jour',x=>frd(x.v/jours.length,1)));
  tb.appendChild(tr('Contacts',x=>fr(x.k),x=>x.k));
  tb.appendChild(tr('Contacts pour 100 visites',x=>x.v?frd(x.k/x.v*100,1):'–',x=>x.v?x.k/x.v:0));
+ const ap=x=>appli(x.s,ds);tb.appendChild(tr('Vers l’application',x=>fr(ap(x).n),x=>ap(x).n));
  tb.appendChild(tr('Première source',x=>x.b?x.b.nom:'–'));
  tb.appendChild(tr('Meilleur jour',x=>x.mt?new Date(x.top+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'})+' ('+fr(x.mt)+')':'–'));
  t.appendChild(tb);c.appendChild(t)}
 /* chiffres jour par jour, avec export pour tableur ; O = ordinateur, M = mobile dans le nom du fichier */
-function tableJours(ds){const c=$('#jours');const ouvert=!!c.querySelector('details[open]');c.replaceChildren();const a=perDay('auto'),m=perDay('cm'),L=[...ds].reverse().map(d=>({d,a:a[d]||0,m:m[d]||0,k:contacts('all',[d]).n}));
+function tableJours(ds){const c=$('#jours');const ouvert=!!c.querySelector('details[open]');c.replaceChildren();const a=perDay('auto'),m=perDay('cm'),L=[...ds].reverse().map(d=>({d,a:a[d]||0,m:m[d]||0,k:contacts('all',[d]).n,p:d<DEB_APPLI?null:appli('all',[d]).n}));
  const dt=h('details');dt.open=ouvert;dt.appendChild(h('summary','','Voir les chiffres jour par jour'));const z=h('div','defile');z.tabIndex=0;z.setAttribute('role','region');z.setAttribute('aria-label','Chiffres jour par jour');const t=h('table','cmp jours'),hd=h('tr');
- ['Jour','Auto-Manag','Coach-Mass','Contacts'].forEach(x=>{const e=h('th','',x);e.scope='col';hd.appendChild(e)});const th=h('thead');th.appendChild(hd);t.appendChild(th);const tb=h('tbody');
- L.forEach(x=>{const r=h('tr');const j=h('th','',new Date(x.d+'T00:00:00Z').toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'UTC'}));j.scope='row';r.appendChild(j);[x.a,x.m,x.k].forEach(v=>r.appendChild(h('td',v?'':'zero',fr(v))));tb.appendChild(r)});t.appendChild(tb);z.appendChild(t);dt.appendChild(z);
- const b=h('button','copie','Télécharger pour Excel (CSV)');b.type='button';b.onclick=()=>{const txt='\ufeffJour;Auto-Manag;Coach-Mass;Contacts\r\n'+L.map(x=>[x.d,x.a,x.m,x.k].join(';')).join('\r\n')+'\r\n',u=URL.createObjectURL(new Blob([txt],{type:'text/csv'})),l=document.createElement('a');l.href=u;l.download='kves-statistiques-'+iso(new Date())+(matchMedia('(pointer: coarse)').matches?'-M':'-O')+'.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)};dt.appendChild(b);c.appendChild(dt)}
+ ['Jour','Auto-Manag','Coach-Mass','Contacts','Vers appli'].forEach(x=>{const e=h('th','',x);e.scope='col';hd.appendChild(e)});const th=h('thead');th.appendChild(hd);t.appendChild(th);const tb=h('tbody');
+ L.forEach(x=>{const r=h('tr');const j=h('th','',new Date(x.d+'T00:00:00Z').toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'UTC'}));j.scope='row';r.appendChild(j);[x.a,x.m,x.k,x.p].forEach(v=>r.appendChild(h('td',v?'':'zero',v==null?'–':fr(v))));tb.appendChild(r)});t.appendChild(tb);z.appendChild(t);dt.appendChild(z);
+ const b=h('button','copie','Télécharger pour Excel (CSV)');b.type='button';b.onclick=()=>{const txt='\ufeffJour;Auto-Manag;Coach-Mass;Contacts;Vers application\r\n'+L.map(x=>[x.d,x.a,x.m,x.k,x.p==null?'':x.p].join(';')).join('\r\n')+'\r\n',u=URL.createObjectURL(new Blob([txt],{type:'text/csv'})),l=document.createElement('a');l.href=u;l.download='kves-statistiques-'+iso(new Date())+(matchMedia('(pointer: coarse)').matches?'-M':'-O')+'.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)};dt.appendChild(b);c.appendChild(dt)}
 /* compteurs qui défilent jusqu'à la nouvelle valeur */
 const CALME=matchMedia('(prefers-reduced-motion: reduce)').matches,AVANT={};
 const frd=(v,dec)=>Number(v||0).toLocaleString('fr-FR',{minimumFractionDigits:dec,maximumFractionDigits:dec});
