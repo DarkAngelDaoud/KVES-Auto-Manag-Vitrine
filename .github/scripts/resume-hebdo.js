@@ -31,11 +31,13 @@ const fr = n => Number(n || 0).toLocaleString('fr-FR'), jourFr = d => d.toLocale
   const contP = MOIS ? prec.filter(h => h.event && /whatsapp|appel|e-?mail/i.test(h.path)).reduce((s, h) => s + (h.stats || []).reduce((x, d) => x + (d.daily || 0), 0), 0) : null;
   const tel = sem.filter(h => h.event && /appel/i.test(h.path)).reduce((s, h) => s + (h.stats || []).reduce((x, d) => x + (d.daily || 0), 0), 0);
   const mel = sem.filter(h => h.event && /e-?mail/i.test(h.path)).reduce((s, h) => s + (h.stats || []).reduce((x, d) => x + (d.daily || 0), 0), 0);
+  const app = sem.filter(h => h.event && /-appli$/i.test(h.path)).reduce((s, h) => s + (h.stats || []).reduce((x, d) => x + (d.daily || 0), 0), 0);
   const corps = [
     `Bonjour,`, ``,
     MOIS ? `Voici le bilan de ${nomMois(deb)}.` : `Voici le résumé de la semaine du ${jourFr(deb)} au ${jourFr(new Date(fin - J))}.`, ``,
     `VISITES : ${fr(tot)} (${evo(tot, totP)} par rapport ${MOIS ? 'au mois' : 'à la semaine'} d'avant)`, ...lignes, ``,
     `CONTACTS : ${fr(wa + tel + mel)} (${fr(wa)} WhatsApp, ${fr(tel)} appel${tel > 1 ? 's' : ''}, ${fr(mel)} e-mail${mel > 1 ? 's' : ''})${contP != null ? ` (${evo(wa + tel + mel, contP)})` : ''}`, ``,
+    `VERS L'APPLICATION : ${fr(app)} clic${app > 1 ? 's' : ''} sur « Ouvrir l'application »`, ``,
     ...(MOIS && (OBJ.visites_par_mois || OBJ.contacts_par_mois) ? [`OBJECTIF DU MOIS : ` + [OBJ.visites_par_mois ? `${fr(tot)} / ${fr(OBJ.visites_par_mois)} visites ${tot >= OBJ.visites_par_mois ? '(atteint)' : '(' + Math.round(tot / OBJ.visites_par_mois * 100) + ' %)'}` : '', OBJ.contacts_par_mois ? `${fr(wa + tel + mel)} / ${fr(OBJ.contacts_par_mois)} contacts ${wa + tel + mel >= OBJ.contacts_par_mois ? '(atteint)' : '(' + Math.round((wa + tel + mel) / OBJ.contacts_par_mois * 100) + ' %)'}` : ''].filter(Boolean).join(', '), ``] : []),
     `MEILLEURES SOURCES : ` + (top.length ? top.map(([k, n], i) => `${i + 1}. ${k} (${fr(n)})`).join(', ') : 'aucune cette semaine, partage tes liens courts.'), ``,
     `Le détail : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/tableau-de-bord.html`, ``,
