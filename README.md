@@ -1,3 +1,5 @@
+<p align="center"><img src="img/banniere.svg" alt="Auto Manag KVES : la paperasse d'auto-entrepreneur, simplifiée" width="100%"></p>
+
 # Auto Manag KVES · page vitrine
 
 Page de présentation de **Auto Manag KVES**, publiée avec GitHub Pages : <https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/>

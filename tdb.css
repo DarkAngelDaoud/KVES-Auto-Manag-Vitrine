@@ -197,3 +197,4 @@ table.cmp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeri
 @media (max-width:560px){.cmp{font-size:13.5px}.cmp th,.cmp td{padding:8px 4px}}
 @media (max-width:900px){.kpi:last-child{grid-column:1/-1}}
 @media (max-width:560px){.cmp.jours{font-size:12.5px}.cmp.jours thead th{white-space:normal;vertical-align:bottom}}
+@media (prefers-reduced-motion:no-preference){.marque img{animation:marque .7s cubic-bezier(.2,.8,.2,1) both}@keyframes marque{from{opacity:0;transform:translateX(-14px)}}}
