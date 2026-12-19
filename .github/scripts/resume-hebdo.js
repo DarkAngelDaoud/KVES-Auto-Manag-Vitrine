@@ -28,18 +28,19 @@ const fr = n => Number(n || 0).toLocaleString('fr-FR'), jourFr = d => d.toLocale
   for (const h of sem.filter(h => !h.event)) { const r = await get(`/stats/hits/${h.path_id}?` + q(deb, fin)); for (const x of r.refs || []) { const n = (x.name || '').trim().toLowerCase(); if (/^test/.test(n)) continue; const k = nomSource(n); src.set(k, (src.get(k) || 0) + x.count); } }
   const top = [...src].filter(([k]) => k !== 'Accès direct').sort((a, b) => b[1] - a[1]).slice(0, 3);
   const wa = sem.filter(h => h.event && /whatsapp/i.test(h.path)).reduce((s, h) => s + (h.stats || []).reduce((x, d) => x + (d.daily || 0), 0), 0);
-  const contP = MOIS ? prec.filter(h => h.event && /whatsapp|appel/i.test(h.path)).reduce((s, h) => s + (h.stats || []).reduce((x, d) => x + (d.daily || 0), 0), 0) : null;
+  const contP = MOIS ? prec.filter(h => h.event && /whatsapp|appel|e-?mail/i.test(h.path)).reduce((s, h) => s + (h.stats || []).reduce((x, d) => x + (d.daily || 0), 0), 0) : null;
   const tel = sem.filter(h => h.event && /appel/i.test(h.path)).reduce((s, h) => s + (h.stats || []).reduce((x, d) => x + (d.daily || 0), 0), 0);
+  const mel = sem.filter(h => h.event && /e-?mail/i.test(h.path)).reduce((s, h) => s + (h.stats || []).reduce((x, d) => x + (d.daily || 0), 0), 0);
   const corps = [
     `Bonjour,`, ``,
     MOIS ? `Voici le bilan de ${nomMois(deb)}.` : `Voici le résumé de la semaine du ${jourFr(deb)} au ${jourFr(new Date(fin - J))}.`, ``,
     `VISITES : ${fr(tot)} (${evo(tot, totP)} par rapport ${MOIS ? 'au mois' : 'à la semaine'} d'avant)`, ...lignes, ``,
-    `CONTACTS : ${fr(wa + tel)} (${fr(wa)} WhatsApp, ${fr(tel)} appel${tel > 1 ? 's' : ''})${contP != null ? ` (${evo(wa + tel, contP)})` : ''}`, ``,
-    ...(MOIS && (OBJ.visites_par_mois || OBJ.contacts_par_mois) ? [`OBJECTIF DU MOIS : ` + [OBJ.visites_par_mois ? `${fr(tot)} / ${fr(OBJ.visites_par_mois)} visites ${tot >= OBJ.visites_par_mois ? '(atteint)' : '(' + Math.round(tot / OBJ.visites_par_mois * 100) + ' %)'}` : '', OBJ.contacts_par_mois ? `${fr(wa + tel)} / ${fr(OBJ.contacts_par_mois)} contacts ${wa + tel >= OBJ.contacts_par_mois ? '(atteint)' : '(' + Math.round((wa + tel) / OBJ.contacts_par_mois * 100) + ' %)'}` : ''].filter(Boolean).join(', '), ``] : []),
+    `CONTACTS : ${fr(wa + tel + mel)} (${fr(wa)} WhatsApp, ${fr(tel)} appel${tel > 1 ? 's' : ''}, ${fr(mel)} e-mail${mel > 1 ? 's' : ''})${contP != null ? ` (${evo(wa + tel + mel, contP)})` : ''}`, ``,
+    ...(MOIS && (OBJ.visites_par_mois || OBJ.contacts_par_mois) ? [`OBJECTIF DU MOIS : ` + [OBJ.visites_par_mois ? `${fr(tot)} / ${fr(OBJ.visites_par_mois)} visites ${tot >= OBJ.visites_par_mois ? '(atteint)' : '(' + Math.round(tot / OBJ.visites_par_mois * 100) + ' %)'}` : '', OBJ.contacts_par_mois ? `${fr(wa + tel + mel)} / ${fr(OBJ.contacts_par_mois)} contacts ${wa + tel + mel >= OBJ.contacts_par_mois ? '(atteint)' : '(' + Math.round((wa + tel + mel) / OBJ.contacts_par_mois * 100) + ' %)'}` : ''].filter(Boolean).join(', '), ``] : []),
     `MEILLEURES SOURCES : ` + (top.length ? top.map(([k, n], i) => `${i + 1}. ${k} (${fr(n)})`).join(', ') : 'aucune cette semaine, partage tes liens courts.'), ``,
     `Le détail : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/tableau-de-bord.html`, ``,
     `KVES Services & Tech Stat`];
-  const sujet = MOIS ? `KVES Stat · bilan de ${nomMois(deb)} : ${fr(tot)} visites, ${fr(wa + tel)} contacts` : `KVES Stat · semaine du ${jourFr(deb)} : ${fr(tot)} visites, ${fr(wa + tel)} contacts`;
+  const sujet = MOIS ? `KVES Stat · bilan de ${nomMois(deb)} : ${fr(tot)} visites, ${fr(wa + tel + mel)} contacts` : `KVES Stat · semaine du ${jourFr(deb)} : ${fr(tot)} visites, ${fr(wa + tel + mel)} contacts`;
   const b64 = s => Buffer.from(s, 'utf8').toString('base64');
   const mail = [`From: KVES Services & Tech Stat <${A}>`, `To: ${A}`, `Subject: =?UTF-8?B?${b64(sujet)}?=`, `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(corps.join('\r\n')).replace(/.{76}/g, '$&\r\n'), ''].join('\r\n');
   fs.writeFileSync('mail.txt', mail);
