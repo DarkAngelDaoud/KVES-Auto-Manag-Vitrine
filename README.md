@@ -2,7 +2,7 @@
 
 Page de présentation de **Auto Manag KVES**, publiée avec GitHub Pages : <https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/>
 
-L'application elle-même est dans le dépôt [Auto-Manag-KVES](https://github.com/DarkAngelDaoud/Auto-Manag-KVES) et s'utilise ici : <https://darkangeldaoud.github.io/Auto-Manag-KVES/>
+L'application elle-même est dans le dépôt [Auto-Manag-KVES](https://github.com/DarkAngelDaoud/Auto-Manag-KVES) et s'utilise ici : <https://auto-manag-kves.github.io/Auto-Manag-KVES/>
 
 ## Contenu
 
