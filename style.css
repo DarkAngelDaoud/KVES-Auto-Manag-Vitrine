@@ -228,3 +228,17 @@ html{scroll-padding-top:16px}body{overflow-x:clip}
 @media (prefers-reduced-motion:no-preference){
 .hshot .cote{animation:eventail .9s cubic-bezier(.2,.8,.2,1) .35s backwards}.hshot .d{animation-delay:.5s}
 @keyframes eventail{from{opacity:0;transform:translateY(70px)}}}
+
+/* animations d'entrée et de contact : logo, titre, boutons, atouts, étapes, pied de page */
+.btn{position:relative;overflow:hidden}.btn.fixe{position:fixed}
+@media (prefers-reduced-motion:no-preference){
+.hero img.logo{animation:logo .8s cubic-bezier(.3,1.5,.5,1) backwards}@keyframes logo{from{opacity:0;transform:scale(.4) rotate(-14deg)}}
+.hero .htxt>:not(.logo){animation:ligne .6s cubic-bezier(.2,.8,.2,1) backwards}.hero .htxt>h1{animation-delay:.12s}.hero .htxt>p{animation-delay:.24s}.hero .htxt>.btn{animation-delay:.36s}.hero .htxt>.note{animation-delay:.46s}
+@keyframes ligne{from{opacity:0;transform:translateY(18px)}}
+.hero .btn::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.45) 50%,transparent 60%);transform:translateX(-101%);animation:reflet 1s 1.3s ease-in-out 2;pointer-events:none}@keyframes reflet{to{transform:translateX(101%)}}
+.btn:not(.fixe){transition:transform .15s}.btn:not(.fixe):active{transform:scale(.97)}
+.atouts li{animation:ligne .55s .5s cubic-bezier(.2,.8,.2,1) backwards}.atouts li:nth-child(2){animation-delay:.62s}.atouts li:nth-child(3){animation-delay:.74s}
+.js .apparait .steps li::before,.js .steps.apparait li::before{transform:scale(.3);transition:transform .5s cubic-bezier(.3,1.6,.5,1) .25s}.js .apparait.vu .steps li::before,.js .steps.apparait.vu li::before{transform:none}
+@supports (animation-timeline:view()){footer .kves img{animation:logo linear both;animation-timeline:view();animation-range:entry 0% entry 90%}}
+@media (hover:hover){.btn:not(.fixe):hover{transform:translateY(-2px)}}
+}
