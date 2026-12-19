@@ -1,5 +1,8 @@
 'use strict';
 (async()=>{
+/* affichage clair par défaut, sombre au choix */
+const TH='kves-tdb-theme',theme=()=>document.documentElement.dataset.theme==='dark';
+try{if(localStorage.getItem(TH)==='dark')document.documentElement.dataset.theme='dark'}catch(e){}
 const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg';
 const el=(t,a={},tx)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(tx!=null)e.textContent=tx;return e};
 const h=(t,c,tx)=>{const e=document.createElement(t);if(c)e.className=c;if(tx!=null)e.textContent=tx;return e};
@@ -15,6 +18,7 @@ $('#voubli').addEventListener('click',()=>{try{sessionStorage.removeItem(MEM);lo
 let mem=null;try{localStorage.removeItem(MEM);mem=sessionStorage.getItem(MEM)}catch(e){}
 if(mem)essai(mem,true);else{f.hidden=false;i.focus()}})}
 const brut=async()=>{try{const r=await fetch('https://raw.githubusercontent.com/DarkAngelDaoud/KVES-Auto-Manag-Vitrine/stats-data/data.json?'+Date.now(),{cache:'no-store'});if(r.ok)return await r.json()}catch(e){}try{return await (await fetch('data.json?'+Date.now(),{cache:'no-store'})).json()}catch(e){return null}};
+{const b=$('#vtheme'),maj=()=>{b.textContent=theme()?'Affichage clair':'Affichage sombre'};b.addEventListener('click',()=>{const d=!theme();if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{d?localStorage.setItem(TH,'dark'):localStorage.removeItem(TH)}catch(e){}maj()});maj()}
 let PW=null,CT=null,D=await brut(),OBJ=null;try{OBJ=await (await fetch('objectifs.json?'+Date.now(),{cache:'no-store'})).json()}catch(e){}
 if(D&&D.ct){CT=D.ct;D=await ouvrir(D)}
 if(!D||!D.updated){$('#attente').hidden=false;$('#attente').textContent="En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";return}
@@ -24,6 +28,9 @@ const match=(p,s)=>s==='all'||(s==='auto'&&/auto-manag/i.test(p))||(s==='cm'&&/c
 const PREF='kves-tdb-filtres';let site='all',range=30;try{const p=JSON.parse(localStorage.getItem(PREF)||'{}');if(SITES.some(x=>x[0]===p.site))site=p.site;if(RANGES.some(x=>x[0]===p.range))range=p.range}catch(e){}
 const garder=()=>{try{localStorage.setItem(PREF,JSON.stringify({site,range}))}catch(e){}};
 const TEST=n=>/^test/i.test(String(n||'').trim());
+/* contacts : clics sur WhatsApp, Appeler et E-mail dans les vitrines (événements GoatCounter) */
+const typeContact=p=>/whatsapp/i.test(p||'')?'wa':/appel/i.test(p||'')?'tel':/e-?mail/i.test(p||'')?'mail':null;
+function contacts(s,ds){const set=new Set(ds),c={wa:0,tel:0,mail:0};(D.hits||[]).forEach(x=>{const t=x.event&&match(x.path||'',s)&&typeContact(x.path);if(t)(x.stats||[]).forEach(d=>{if(set.has(d.day))c[t]+=d.daily||0})});c.n=c.wa+c.tel+c.mail;return c}
 const COUL={auto:'Auto-Manag',cm:'Coach-Mass'};
 function perDay(s){if(s==='all'){const a=perDay('auto'),c=perDay('cm'),m={};for(const k in a)m[k]=(m[k]||0)+a[k];for(const k in c)m[k]=(m[k]||0)+c[k];return m}const m={};(D.hits||[]).forEach(x=>{if(x.event||!match(x.path||'',s))return;(x.stats||[]).forEach(d=>{m[d.day]=(m[d.day]||0)+(d.daily||0)})});return m}
 const iso=d=>d.toISOString().slice(0,10);
@@ -35,7 +42,7 @@ const URL_V={auto:'https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/',cm
 const RS=[['facebook','Facebook','fb','#1877F2'],['instagram','Instagram','ig','#E1306C'],['whatsapp','WhatsApp','wa','#25D366'],['whatsapp-pro','WhatsApp Business','wapro','#128C7E'],['snapchat','Snapchat','snap','#F7D400'],['linkedin','LinkedIn','in','#0A66C2'],['tiktok','TikTok',null,'#111111']];
 const LIENS=new Set(['facebook','instagram','instagram-bio','whatsapp','whatsapp-pro','snapchat','linkedin','tiktok-bio']);
 function reseau(n){if(/whatsapp-?(pro|business)|w4b/.test(n))return 'whatsapp-pro';if(/whatsapp|(^|\W)wa\.me/.test(n))return 'whatsapp';if(/facebook|(^|\W)fb\.(me|com)|^fb$/.test(n))return 'facebook';if(/instagram/.test(n))return 'instagram';if(/linkedin|lnkd\.in/.test(n))return 'linkedin';if(/snapchat|^snap$/.test(n))return 'snapchat';if(/tiktok/.test(n))return 'tiktok';return null}
-const FAM=[['social','Réseaux sociaux','#054571'],['liens','QR codes, vidéos et appli','#18B169'],['recherche','Recherche (Google…)','#6F95B8'],['sites','Autres sites','#8DDCB5'],['direct','Accès direct','#C3CDD6']];
+const FAM=[['social','Réseaux sociaux'],['liens','QR codes, vidéos et appli'],['recherche','Recherche (Google…)'],['sites','Autres sites'],['direct','Accès direct']];
 const AUTRES={'qr':'QR code','qr-affiche':'QR affiche','qr-carte':'QR carte de visite','qr-flyer':'QR flyer','qr-video':'QR dans les vidéos','video-fr':'Vidéo en français','video-darija':'Vidéo en darija','video-arabe':'Vidéo en arabe','app':'Application'};
 function classer(n){if(!n)return{fam:'direct',cle:'direct',nom:'Accès direct'};const r=reseau(n);if(r){const x=RS.find(c=>c[0]===r);return{fam:'social',cle:r,nom:x[1],lien:LIENS.has(n)}}
  if(AUTRES[n])return{fam:'liens',cle:n,nom:AUTRES[n]};if(/^qr/.test(n))return{fam:'liens',cle:n,nom:'QR '+n.slice(2).replace(/^-/,'')};
@@ -44,8 +51,8 @@ function classer(n){if(!n)return{fam:'direct',cle:'direct',nom:'Accès direct'};
 /* provenances de la période choisie (refs7 / refs30 / refs90 depuis la mise à jour du workflow ; sinon 90 jours) */
 let refsPeriode=true;
 function refsDe(x){const k='refs'+range;if(x[k])return x[k];refsPeriode=false;return x.refs||[]}
-function sources(){refsPeriode=true;const m=new Map();(D.hits||[]).forEach(x=>{if(x.event||!match(x.path||'',site))return;refsDe(x).forEach(r=>{const n=(r.name||'').trim().toLowerCase();if(TEST(n))return;const c=classer(n),e=m.get(c.cle)||{...c,count:0,lien:0,trace:0};e.count+=r.count;if(c.fam==='social')c.lien?e.lien+=r.count:e.trace+=r.count;m.set(c.cle,e)})});return [...m.values()].sort((a,b)=>(a.fam==='direct')-(b.fam==='direct')||b.count-a.count)}
-function barre(v,mx,coul){const s=el('svg',{viewBox:'0 0 100 8',preserveAspectRatio:'none','aria-hidden':'true'});s.appendChild(el('rect',{width:100,height:8,rx:4,class:'bk'}));if(v)s.appendChild(el('rect',{width:Math.max(2,v/mx*100),height:8,rx:4,fill:coul}));return s}
+function sources(s=site){refsPeriode=true;const m=new Map();(D.hits||[]).forEach(x=>{if(x.event||!match(x.path||'',s))return;refsDe(x).forEach(r=>{const n=(r.name||'').trim().toLowerCase();if(TEST(n))return;const c=classer(n),e=m.get(c.cle)||{...c,count:0,lien:0,trace:0};e.count+=r.count;if(c.fam==='social')c.lien?e.lien+=r.count:e.trace+=r.count;m.set(c.cle,e)})});return [...m.values()].sort((a,b)=>(a.fam==='direct')-(b.fam==='direct')||b.count-a.count)}
+function barre(v,mx,coul){const b=h('span','barre');b.setAttribute('aria-hidden','true');if(v){const i=h('i',coul);i.style.width=Math.max(2,v/mx*100)+'%';b.appendChild(i)}return b}
 function draw(){
  seg($('#sites'),SITES,site,v=>{if(v===site)return;site=v;garder();draw()});seg($('#range'),RANGES,range,v=>{if(v===range)return;range=v;garder();draw()});
  const m=perDay(site),ds=days(range),vals=ds.map(d=>m[d]||0),tot=sum(vals);
@@ -57,16 +64,34 @@ function draw(){
   if(Array.isArray(val))compte(v,val[0],'kpi'+ki,val[1]||'',val[2]||0);else v.textContent=val;
   const pd=h('div','pied');if(evo)pd.appendChild(h('span','evo '+evo[1],evo[0]));if(note)pd.appendChild(h('span','',note));e.appendChild(pd);if(spark)e.appendChild(spark);k.appendChild(e)};
  const ecart=(a,b)=>{if(!b)return null;const d=Math.round((a-b)/b*100);return [(d>0?'+':d<0?'−':'')+Math.abs(d)+' %',d>0?'up':d<0?'down':'']};
- kpi({lbl:'Visites · '+range+' jours',val:[tot],evo:avant?ecart(tot,prev):null,note:avant&&prev?'vs '+range+' j d’avant':'depuis le début du comptage',spark:spark(vals)});
+ kpi({lbl:'Visites · '+range+' jours',val:[tot],evo:avant?ecart(tot,prev):null,note:avant&&prev?'vs '+range+' j d’avant':'environ '+frd(tot/debut(ds).length,1)+' par jour',spark:spark(vals.slice(-debut(ds).length))});
  const auj=m[ds[ds.length-1]]||0,hier=m[ds[ds.length-2]]||0,dh=auj-hier;
  kpi({lbl:'Aujourd’hui',val:[auj],evo:[(dh>0?'+':dh<0?'−':'±')+Math.abs(dh),dh>0?'up':dh<0?'down':''],note:'vs hier ('+fr(hier)+')'});
- /* contacts : clics sur WhatsApp et Appeler dans les vitrines (événements GoatCounter) */
- const set=new Set(ds),ct={wa:0,tel:0};(D.hits||[]).forEach(x=>{if(!x.event||!match(x.path||'',site))return;const t=/whatsapp/i.test(x.path)?'wa':/appel/i.test(x.path)?'tel':null;if(!t)return;(x.stats||[]).forEach(d=>{if(set.has(d.day))ct[t]+=d.daily||0})});
- const nc=ct.wa+ct.tel;kpi({lbl:'Contacts',val:[nc],note:nc?fr(ct.wa)+' WhatsApp · '+fr(ct.tel)+' appel'+(ct.tel>1?'s':'')+' · '+(tot?frd(nc/tot*100,1):'0')+' % des visites':'clics sur WhatsApp et Appeler'});
+ const ct=contacts(site,ds),nc=ct.n,pl=(n,m)=>fr(n)+' '+m+(n>1&&m!=='WhatsApp'?'s':'');
+ kpi({lbl:'Contacts',val:[nc],evo:avant?ecart(nc,contacts(site,prevDs).n):null,note:nc?[[ct.wa,'WhatsApp'],[ct.tel,'appel'],[ct.mail,'e-mail']].filter(x=>x[0]).map(x=>pl(...x)).join(' · '):'clics sur WhatsApp, Appeler et E-mail'});
  objectifCarte();
  kpi({lbl:'Réseaux sociaux',val:[pct(soc,stot),' %'],note:best?'1re source : '+best.nom+' ('+pct(best.count,stot)+' %)':'pas encore de provenance'});
- sourcesCarte(src,stot);courbe(ds,vals,m);lists();reseauxCarte(src);quandCarte(ds);liensCarte();entete();
+ compareCarte(ds,avant?prevDs:null);sourcesCarte(src,stot);courbe(ds,vals,m);lists();reseauxCarte(src);quandCarte(ds);liensCarte();entete();
 }
+/* les deux vitrines côte à côte, quel que soit le filtre */
+function compareCarte(ds,prevDs){const c=$('#compare');c.hidden=false;c.replaceChildren(h('h2','','Les deux vitrines côte à côte'),h('p','sous-t',range+' derniers jours'));
+ const jours=debut(ds),A=['auto','cm'].map(s=>{const m=perDay(s),v=sum(ds.map(d=>m[d]||0)),p=prevDs?sum(prevDs.map(d=>m[d]||0)):0,k=contacts(s,ds).n,b=sources(s).find(x=>x.fam!=='direct'),top=jours.reduce((a,d)=>(m[d]||0)>(m[a]||0)?d:a,jours[0]);return{s,v,p,k,b,top,mt:m[top]||0}});
+ const t=h('table','cmp'),tr=(l,f,best)=>{const r=h('tr');const th=h('th','',l);th.scope='row';r.appendChild(th);const n=best&&A.map(best);A.forEach((x,i)=>{const td=h('td',n&&n[i]>n[1-i]?'mieux':'',f(x));if(n&&n[i]>n[1-i])td.appendChild(h('span','vh',' (meilleur)'));r.appendChild(td)});return r};
+ const hd=h('tr');hd.appendChild(h('td'));A.forEach(x=>{const th=h('th');th.scope='col';th.appendChild(h('i','s-'+x.s));th.appendChild(document.createTextNode(COUL[x.s]));hd.appendChild(th)});const th=h('thead');th.appendChild(hd);t.appendChild(th);
+ const tb=h('tbody');tb.appendChild(tr('Visites',x=>fr(x.v),x=>x.v));
+ if(prevDs&&A.some(x=>x.p))tb.appendChild(tr('Évolution',x=>{if(!x.p)return '–';const d=Math.round((x.v-x.p)/x.p*100);return (d>0?'+':d<0?'−':'')+Math.abs(d)+' %'}));
+ tb.appendChild(tr('Visites par jour',x=>frd(x.v/jours.length,1)));
+ tb.appendChild(tr('Contacts',x=>fr(x.k),x=>x.k));
+ tb.appendChild(tr('Contacts pour 100 visites',x=>x.v?frd(x.k/x.v*100,1):'–',x=>x.v?x.k/x.v:0));
+ tb.appendChild(tr('Première source',x=>x.b?x.b.nom:'–'));
+ tb.appendChild(tr('Meilleur jour',x=>x.mt?new Date(x.top+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'})+' ('+fr(x.mt)+')':'–'));
+ t.appendChild(tb);c.appendChild(t)}
+/* chiffres jour par jour, avec export pour tableur ; O = ordinateur, M = mobile dans le nom du fichier */
+function tableJours(ds){const c=$('#jours');const ouvert=!!c.querySelector('details[open]');c.replaceChildren();const a=perDay('auto'),m=perDay('cm'),L=[...ds].reverse().map(d=>({d,a:a[d]||0,m:m[d]||0,k:contacts('all',[d]).n}));
+ const dt=h('details');dt.open=ouvert;dt.appendChild(h('summary','','Voir les chiffres jour par jour'));const z=h('div','defile');z.tabIndex=0;z.setAttribute('role','region');z.setAttribute('aria-label','Chiffres jour par jour');const t=h('table','cmp jours'),hd=h('tr');
+ ['Jour','Auto-Manag','Coach-Mass','Contacts'].forEach(x=>{const e=h('th','',x);e.scope='col';hd.appendChild(e)});const th=h('thead');th.appendChild(hd);t.appendChild(th);const tb=h('tbody');
+ L.forEach(x=>{const r=h('tr');const j=h('th','',new Date(x.d+'T00:00:00Z').toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'UTC'}));j.scope='row';r.appendChild(j);[x.a,x.m,x.k].forEach(v=>r.appendChild(h('td',v?'':'zero',fr(v))));tb.appendChild(r)});t.appendChild(tb);z.appendChild(t);dt.appendChild(z);
+ const b=h('button','copie','Télécharger pour Excel (CSV)');b.type='button';b.onclick=()=>{const txt='\ufeffJour;Auto-Manag;Coach-Mass;Contacts\r\n'+L.map(x=>[x.d,x.a,x.m,x.k].join(';')).join('\r\n')+'\r\n',u=URL.createObjectURL(new Blob([txt],{type:'text/csv'})),l=document.createElement('a');l.href=u;l.download='kves-statistiques-'+iso(new Date())+(matchMedia('(pointer: coarse)').matches?'-M':'-O')+'.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)};dt.appendChild(b);c.appendChild(dt)}
 /* compteurs qui défilent jusqu'à la nouvelle valeur */
 const CALME=matchMedia('(prefers-reduced-motion: reduce)').matches,AVANT={};
 const frd=(v,dec)=>Number(v||0).toLocaleString('fr-FR',{minimumFractionDigits:dec,maximumFractionDigits:dec});
@@ -76,27 +101,29 @@ function compte(n,v,cle,suf='',dec=0){const de=AVANT[cle]||0;AVANT[cle]=v;if(CAL
  const t0=performance.now(),dur=700;const pas=t=>{const x=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-x,3);n.textContent=frd(de+(v-de)*e,dec)+suf;if(x<1)requestAnimationFrame(pas)};requestAnimationFrame(pas)}
 /* en-tête : visites du jour, fraîcheur des données */
 function ilya(t){const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000));if(m<1)return 'à l’instant';if(m<60)return 'il y a '+m+' min';const hh=Math.floor(m/60);if(hh<24)return 'il y a '+hh+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'');return 'le '+new Date(t).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Africa/Casablanca'})}
-function entete(){$('#direct').hidden=false;$('#actu').hidden=false;$('#maj').textContent='En direct · mis à jour '+ilya(D.updated);
- $('#direct').title='Dernière mise à jour des chiffres : '+new Date(D.updated).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Africa/Casablanca'})+'. La page se rafraîchit toute seule.'}
+function entete(){$('#direct').hidden=false;$('#actu').hidden=false;const vieux=Date.now()-new Date(D.updated)>432e5;$('#direct').classList.toggle('vieux',vieux);$('#maj').textContent=(vieux?'Chiffres anciens : ':'Chiffres mis à jour ')+ilya(D.updated);
+ $('#direct').title='Dernière mise à jour des chiffres : '+new Date(D.updated).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Africa/Casablanca'})+'. GitHub les actualise plusieurs fois par jour ; la page les reprend toute seule.'}
 function sourcesCarte(src,stot){const c=$('#sources');c.replaceChildren();
  c.appendChild(h('h2','','D’où viennent tes visiteurs ?'));
  c.appendChild(h('p','sous-t',(refsPeriode?range+' derniers jours':'90 derniers jours (la période choisie s’appliquera après la prochaine mise à jour automatique)')+' · '+(SITES.find(s=>s[0]===site)[1])));
  if(!stot){c.appendChild(h('p','empty','Pas encore de visites sur cette période.'));return}
  // barre empilée par famille
- const fam=FAM.map(([f,l,col])=>({f,l,col,n:sum(src.filter(x=>x.fam===f).map(x=>x.count))})).filter(x=>x.n);
+ const fam=FAM.map(([f,l])=>({f,l,n:sum(src.filter(x=>x.fam===f).map(x=>x.count))})).filter(x=>x.n);
  const st=h('div','pile');st.setAttribute('role','img');st.setAttribute('aria-label',fam.map(x=>x.l+' '+pct(x.n,stot)+' %').join(', '));
- fam.forEach(x=>{const i=h('i');i.style.flexGrow=x.n;i.style.background=x.col;i.title=x.l+' : '+fr(x.n);st.appendChild(i)});c.appendChild(st);
- const lg=h('div','fams');fam.forEach(x=>{const s=h('span','fam');const d=h('i');d.style.background=x.col;s.appendChild(d);s.appendChild(h('b','',pct(x.n,stot)+' %'));s.appendChild(document.createTextNode(' '+x.l));lg.appendChild(s)});c.appendChild(lg);
+ fam.forEach(x=>{const i=h('i');i.style.flexGrow=x.n;i.className='f-'+x.f;i.title=x.l+' : '+fr(x.n);st.appendChild(i)});c.appendChild(st);
+ const lg=h('div','fams');fam.forEach(x=>{const s=h('span','fam');const d=h('i','f-'+x.f);s.appendChild(d);s.appendChild(h('b','',pct(x.n,stot)+' %'));s.appendChild(document.createTextNode(' '+x.l));lg.appendChild(s)});c.appendChild(lg);
  // classement détaillé
  const mx=Math.max(...src.map(x=>x.count)),lst=h('ol','classement');
- src.slice(0,8).forEach(x=>{const col=(FAM.find(f=>f[0]===x.fam)||[])[2],li=h('li','row');const t=h('span','nom');const d=h('i','pt');d.style.background=col;t.appendChild(d);t.appendChild(document.createTextNode(x.nom));li.appendChild(t);const nn=h('span','n',fr(x.count));nn.appendChild(h('small','',pct(x.count,stot)+' %'));li.appendChild(nn);li.appendChild(barre(x.count,mx,col));lst.appendChild(li)});
+ src.slice(0,8).forEach(x=>{const li=h('li','row');const t=h('span','nom');t.appendChild(h('i','pt f-'+x.fam));t.appendChild(document.createTextNode(x.nom));li.appendChild(t);const nn=h('span','n',fr(x.count));nn.appendChild(h('small','',pct(x.count,stot)+' %'));li.appendChild(nn);li.appendChild(barre(x.count,mx,'f-'+x.fam));lst.appendChild(li)});
  c.appendChild(lst);
  if(src.some(x=>x.fam==='direct'))c.appendChild(h('p','note','Accès direct : lien partagé sans lien court, adresse tapée ou favori.'))}
-function courbe(ds,vals){const W=Math.max(300,Math.min(960,Math.round($('#chart').clientWidth||900))),H=W<600?200:240,P={l:36,r:8,t:10,b:26},mx=Math.max(4,...vals),bw=(W-P.l-P.r)/ds.length,svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Visites par jour'});
+/* premier jour compté : les jours vides d'avant n'apprennent rien (7 jours affichés au minimum) */
+function debut(ds){const m=perDay('all'),i=ds.findIndex(d=>m[d]);return i<0?ds:ds.slice(Math.max(0,Math.min(i,ds.length-7)))}
+function courbe(ds,vals){ds=debut(ds);vals=vals.slice(-ds.length);tableJours(ds);const W=Math.max(300,Math.min(960,Math.round($('#chart').clientWidth||900))),H=W<600?200:240,P={l:36,r:8,t:10,b:26},mx=Math.max(4,...vals),bw=(W-P.l-P.r)/ds.length,svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Visites par jour'});
  for(let i=0;i<=4;i++){const y=P.t+(H-P.t-P.b)*i/4;svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'gl'}));svg.appendChild(el('text',{x:P.l-6,y:y+4,'text-anchor':'end',class:'ax'},fr(Math.round(mx*(4-i)/4))))}
  const parts=site==='all'?[['auto',perDay('auto')],['cm',perDay('cm')]]:[[site,perDay(site)]];
- ds.forEach((d,i)=>{let base=H-P.b;const x=P.l+i*bw+bw*0.15,jour=new Date(d+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'long',timeZone:'UTC'});
-  parts.forEach(([k,pm])=>{const v=pm[d]||0;if(!v)return;const hh=(H-P.t-P.b)*v/mx;base-=hh;const r=el('rect',{x,y:base,width:Math.max(1,bw*0.7),height:Math.max(1,hh),rx:Math.min(3,bw*0.2),class:'bar s-'+k,'data-i':i});r.style.animationDelay=Math.round(i*Math.min(18,500/ds.length))+'ms';svg.appendChild(r)})});
+ ds.forEach((d,i)=>{let base=H-P.b;const lb=Math.min(36,bw*0.7),x=P.l+i*bw+(bw-lb)/2,jour=new Date(d+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'long',timeZone:'UTC'});
+  parts.forEach(([k,pm])=>{const v=pm[d]||0;if(!v)return;const hh=(H-P.t-P.b)*v/mx;base-=hh;const r=el('rect',{x,y:base,width:Math.max(1,lb),height:Math.max(1,hh),rx:Math.min(3,bw*0.2),class:'bar s-'+k,'data-i':i});r.style.animationDelay=Math.round(i*Math.min(18,500/ds.length))+'ms';svg.appendChild(r)})});
  ds.forEach((d,i)=>{const c=el('rect',{x:P.l+i*bw,y:P.t,width:bw,height:H-P.t-P.b,class:'col','data-i':i});svg.insertBefore(c,svg.firstChild)});
  interactif(svg,ds,parts)
  const step=Math.ceil(ds.length/(W<600?4:7));ds.forEach((d,i)=>{if(i%step===0&&ds.length-1-i>=step*0.8||i===ds.length-1)svg.appendChild(el('text',{x:i===ds.length-1?W-P.r:P.l+i*bw+bw/2,y:H-8,'text-anchor':i===ds.length-1?'end':'middle',class:'ax'},new Date(d+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'})))});
@@ -121,18 +148,18 @@ function lab(k,x){if(k==='sizes')return SZ[x.id]||x.name||x.id||'Inconnu';
 function siteList(key){const m=new Map();(D.hits||[]).forEach(x=>{if(x.event||!match(x.path||'',site))return;((x.lists||{})[key]||[]).forEach(r=>{const k=key==='sizes'?lab(key,r):(r.id||r.name),e=m.get(k)||{id:key==='sizes'?k:r.id,name:r.name,count:0};e.count+=r.count;m.set(k,e)})});return [...m.values()].sort((a,b)=>b.count-a.count)}
 function lists(){const g=$('#lists');g.replaceChildren();const c=h('section','card');c.appendChild(h('h2','','Pays et appareils'));c.appendChild(h('p','sous-t','90 derniers jours'));
  const cols=h('div','deux');LISTS.forEach(([key,title])=>{const a=siteList(key).filter(x=>x.count>0),tt=sum(a.map(x=>x.count)),b=h('div');b.appendChild(h('h3','',title));
-  if(!a.length)b.appendChild(h('p','empty','Pas encore de données.'));else{const mx=a[0].count;a.slice(0,3).forEach(x=>{const r=h('div','row');r.appendChild(h('span','',key==='sizes'?x.id:lab(key,x)));r.appendChild(h('span','n',pct(x.count,tt)+' %'));r.appendChild(barre(x.count,mx,key==='sizes'?'#18B169':'#054571'));b.appendChild(r)})}
+  if(!a.length)b.appendChild(h('p','empty','Pas encore de données.'));else{const mx=a[0].count;a.slice(0,3).forEach(x=>{const r=h('div','row');r.appendChild(h('span','',key==='sizes'?x.id:lab(key,x)));r.appendChild(h('span','n',pct(x.count,tt)+' %'));r.appendChild(barre(x.count,mx,key==='sizes'?'vert':'bleu'));b.appendChild(r)})}
   cols.appendChild(b)});c.appendChild(cols);g.appendChild(c)}
 /* où publier en priorité : tous les réseaux, même ceux qui n'ont encore rien donné */
 function reseauxCarte(src){const c=$('#reseaux');c.replaceChildren();c.appendChild(h('h2','','Où publier en priorité ?'));
  c.appendChild(h('p','sous-t','Visites et contacts venus de chaque réseau · '+(refsPeriode?range+' derniers jours':'90 derniers jours')));
  const cr=contactsReseaux(),l=RS.map(([cle,nom])=>({nom,n:(src.find(x=>x.cle===cle)||{}).count||0,c:cr[cle]||0})).sort((a,b)=>b.c-a.c||b.n-a.n),mx=Math.max(1,...l.map(x=>x.n)),tt=sum(l.map(x=>x.n));
  const ol=h('ol','classement podium');l.filter(x=>x.n).forEach((x,i)=>{const li=h('li','row'+(x.n?'':' nul'));const t=h('span','nom');t.appendChild(h('span','rang',String(i+1)));t.appendChild(document.createTextNode(x.nom));li.appendChild(t);
-  const nn=h('span','n',fr(x.n)+' visite'+(x.n>1?'s':''));nn.appendChild(h('small','',x.c?'· '+fr(x.c)+' contact'+(x.c>1?'s':'')+' ('+pct(x.c,x.n)+' %)':'· 0 contact'));li.appendChild(nn);li.appendChild(barre(x.n,mx,i===0&&x.n?'#18B169':'#054571'));ol.appendChild(li)});c.appendChild(ol);
+  const nn=h('span','n',fr(x.n)+' visite'+(x.n>1?'s':''));nn.appendChild(h('small','',x.c?'· '+fr(x.c)+' contact'+(x.c>1?'s':'')+' ('+pct(x.c,x.n)+' %)':'· 0 contact'));li.appendChild(nn);li.appendChild(barre(x.n,mx,i===0?'vert':'bleu'));ol.appendChild(li)});c.appendChild(ol);
  const a=l.filter(x=>x.n),z=l.filter(x=>!x.n).map(x=>x.nom);
  const ac=a.filter(x=>x.c);c.appendChild(h('p','note',ac.length?('C’est '+ac[0].nom+' qui t’amène le plus de contacts : publie d’abord là'+(a[0]!==ac[0]?', puis sur '+a[0].nom+' pour les visites':'')+'.'+(z.length?' Pas encore de visite via '+z.join(', ')+'.':'')):a.length?('Publie d’abord sur '+a[0].nom+(a[1]?', puis '+a[1].nom:'')+'.'+(z.length?' Pas encore de visite via '+z.join(', ')+' : utilise leurs liens courts.':'')):'Pas encore de visite venue des réseaux : partage tes liens courts (en bas de page).'))}
 /* contacts (clics WhatsApp / Appeler) par réseau d'origine */
-function contactsReseaux(){const m={};(D.hits||[]).forEach(x=>{if(!x.event||!match(x.path||'',site)||!/whatsapp|appel/i.test(x.path||''))return;(x['refs'+range]||[]).forEach(r=>{const n=(r.name||'').trim().toLowerCase();if(TEST(n))return;const k=reseau(n);if(k)m[k]=(m[k]||0)+r.count})});return m}
+function contactsReseaux(){const m={};(D.hits||[]).forEach(x=>{if(!x.event||!match(x.path||'',site)||!typeContact(x.path))return;(x['refs'+range]||[]).forEach(r=>{const n=(r.name||'').trim().toLowerCase();if(TEST(n))return;const k=reseau(n);if(k)m[k]=(m[k]||0)+r.count})});return m}
 /* objectif du mois (fichier objectifs.json du dépôt), pour les deux vitrines */
 /* objectifs modifiables : enregistrés sur l'appareil, et dans objectifs.json (tous les appareils + bilan e-mail) si une clé GitHub est enregistrée */
 const OBJ_LOC='kves-objectifs',GH_KEY='kves-gh',GH_API='https://api.github.com/repos/DarkAngelDaoud/KVES-Auto-Manag-Vitrine/contents/objectifs.json';
@@ -161,11 +188,11 @@ function objectifCarte(){const c=$('#objectif');c.replaceChildren();c.hidden=fal
  const mod=h('button','modif',EDIT?'':'Modifier');mod.type='button';mod.hidden=EDIT;mod.onclick=()=>{EDIT=true;objectifCarte()};
  if(EDIT||!OBJ||!(OBJ.visites_par_mois||OBJ.contacts_par_mois)){const t=h('div','tete');t.appendChild(h('h2','','Objectif du mois'));c.appendChild(t);if(EDIT)objectifForm(c);else{const b=h('button','prim','Fixer un objectif');b.type='button';b.onclick=()=>{EDIT=true;objectifCarte()};c.appendChild(b)}return}
  const now=new Date(),mois=iso(now).slice(0,7),jours=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,0)).getUTCDate(),jr=now.getUTCDate();
- const pm=perDay('all');let vis=0;for(const d in pm)if(d.startsWith(mois))vis+=pm[d];let con=0;(D.hits||[]).forEach(x=>{if(x.event&&/whatsapp|appel/i.test(x.path||''))(x.stats||[]).forEach(d=>{if(String(d.day).startsWith(mois))con+=d.daily||0})});
+ const pm=perDay('all');let vis=0;for(const d in pm)if(d.startsWith(mois))vis+=pm[d];let con=0;(D.hits||[]).forEach(x=>{if(x.event&&typeContact(x.path))(x.stats||[]).forEach(d=>{if(String(d.day).startsWith(mois))con+=d.daily||0})});
  const t=h('div','tete');t.appendChild(h('h2','','Objectif de '+now.toLocaleDateString('fr-FR',{month:'long',timeZone:'UTC'})));const dr=h('div','droite');dr.appendChild(h('span','sous-t','les deux vitrines · jour '+jr+' sur '+jours));dr.appendChild(mod);t.appendChild(dr);c.appendChild(t);
  const g=h('div','obj');[[vis,OBJ.visites_par_mois,'visites'],[con,OBJ.contacts_par_mois,'contacts']].forEach(([v,o,l])=>{if(!o)return;const b=h('div','ob'),p=Math.min(100,v/o*100),proj=Math.round(v/jr*jours);
   const l1=h('div','ol');l1.appendChild(h('b','',fr(v)+' / '+fr(o)+' '+l));l1.appendChild(h('span',v>=o?'evo up':proj>=o?'evo up':'evo',v>=o?'atteint ✓':Math.round(p)+' %'));b.appendChild(l1);
-  const s=el('svg',{viewBox:'0 0 100 8',preserveAspectRatio:'none','aria-hidden':'true',class:'jauge'});s.appendChild(el('rect',{width:100,height:8,rx:4,class:'bk'}));s.appendChild(el('rect',{x:jr/jours*100-.4,width:.8,height:8,class:'rep'}));if(v)s.appendChild(el('rect',{width:Math.max(2,p),height:8,rx:4,class:v>=o||proj>=o?'ok':'fg'}));b.appendChild(s);
+  const s=h('span','jauge');s.setAttribute('aria-hidden','true');if(v){const f=h('i',v>=o||proj>=o?'ok':'fg');f.style.width=Math.max(2,p)+'%';s.appendChild(f)}const rp=h('i','rep');rp.style.left=jr/jours*100+'%';s.appendChild(rp);b.appendChild(s);
   b.appendChild(h('small','',v>=o?'Bravo, objectif atteint.':'Au rythme actuel : environ '+fr(proj)+' '+l+' à la fin du mois'+(proj>=o?' : objectif en vue.':'.')));g.appendChild(b)});c.appendChild(g);c.appendChild(h('p','note etat-obj',''))}
 /* quand viennent les visiteurs : jour de la semaine et heure */
 const JOURS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'],JOURS_L=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
