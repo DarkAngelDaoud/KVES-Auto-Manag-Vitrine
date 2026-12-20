@@ -1,4 +1,4 @@
-## Object de la modification
+## Objet de la modification
 
 <!-- Résumer le changement et son objectif en quelques lignes. -->
 
