@@ -46,43 +46,47 @@ jobs:
           STATS_PASSPHRASE: ${{ secrets.STATS_PASSPHRASE }}
         run: |
           set -euo pipefail
+          trap 'rm -f data.tmp.json data.next.json hits.tmp.json refs.tmp.json list.tmp.json resp.json' EXIT
           if [ -z "${GC_TOKEN:-}" ]; then echo "Le secret GOATCOUNTER_TOKEN est absent."; exit 1; fi
           if [ ${#STATS_PASSPHRASE} -lt 12 ]; then echo "Le secret STATS_PASSPHRASE est absent ou trop court (12 caractères minimum)."; exit 1; fi
           B="https://kvesservicisesandtech.goatcounter.com/api/v0"
           S=$(date -u -d '90 days ago' +%Y-%m-%dT00:00:00Z)
           E=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           get() {
-            code=$(curl -sS -o resp.json -w '%{http_code}' -H "Authorization: Bearer $GC_TOKEN" -H "Content-Type: application/json" "$B/$1" || echo 000)
+            local code
+            if ! code=$(curl -sS -o resp.json -w '%{http_code}' -H "Authorization: Bearer $GC_TOKEN" -H "Content-Type: application/json" "$B/$1"); then
+              echo "ERREUR réseau pendant la requête : /$1" >&2
+              return 1
+            fi
             sleep 0.6
-            if [ "$code" != "200" ]; then echo "ERREUR $code sur : /$1" >&2; head -c 300 resp.json >&2; echo >&2; echo '{}'; return 0; fi
+            if [ "$code" != "200" ]; then echo "ERREUR HTTP $code sur : /$1" >&2; head -c 300 resp.json >&2; echo >&2; return 1; fi
             cat resp.json
           }
           TOTAL=$(get "stats/total?start=$S&end=$E" | jq '.total // 0')
-          HITS=$(get "stats/hits?start=$S&end=$E&limit=100" | jq '[(.hits // [])[] | {path, path_id, event, count, stats: [(.stats // [])[] | {day, daily, hourly}]}]')
-          jq -n --arg updated "$E" --arg from "$S" --argjson total "$TOTAL" --argjson hits "$HITS" '{updated:$updated, from:$from, total:$total, hits:$hits}' > data.tmp.json
+          get "stats/hits?start=$S&end=$E&limit=100" | jq '[(.hits // [])[] | {path, path_id, event, count, stats: [(.stats // [])[] | {day, daily, hourly}]}]' > hits.tmp.json
+          jq -n --slurpfile hits hits.tmp.json --arg updated "$E" --arg from "$S" --argjson total "$TOTAL" '{updated:$updated, from:$from, total:$total, hits:$hits[0]}' > data.tmp.json
           # provenances par vitrine : 90 jours (refs) et aussi 7 et 30 jours pour suivre la période choisie
           # (aussi pour les clics WhatsApp / Appeler : on sait de quel réseau vient chaque contact)
           for id in $(jq -r '.hits[] | .path_id' data.tmp.json); do
             for n in 7 30 90; do
               DEB=$(date -u -d "$n days ago" +%Y-%m-%dT00:00:00Z)
-              REFS=$(get "stats/hits/$id?start=$DEB&end=$E&limit=100" | jq '[(.refs // [])[] | {name, count}]')
-              jq --argjson r "$REFS" --argjson id "$id" --arg k "refs$n" '(.hits[] | select(.path_id==$id)) |= (.[$k] = $r | if $k=="refs90" then .refs = $r else . end)' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
+              get "stats/hits/$id?start=$DEB&end=$E&limit=100" | jq '[(.refs // [])[] | {name, count}]' > refs.tmp.json
+              jq --slurpfile r refs.tmp.json --argjson id "$id" --arg k "refs$n" '(.hits[] | select(.path_id==$id)) |= (.[$k] = $r[0] | if $k=="refs90" then .refs = $r[0] else . end)' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
             done
           done
           # listes par vitrine (pays, appareils, systèmes, navigateurs, langues)
           for id in $(jq -r '.hits[] | select(.event|not) | .path_id' data.tmp.json); do
             for p in locations sizes systems browsers languages; do
-              LIST=$(get "stats/$p?start=$S&end=$E&limit=100&include_paths=$id" | jq '[(.stats // [])[] | {id, name, count}]')
-              jq --argjson l "$LIST" --arg p "$p" --argjson id "$id" '(.hits[] | select(.path_id==$id)).lists[$p] = $l' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
+              get "stats/$p?start=$S&end=$E&limit=100&include_paths=$id" | jq '[(.stats // [])[] | {id, name, count}]' > list.tmp.json
+              jq --slurpfile l list.tmp.json --arg p "$p" --argjson id "$id" '(.hits[] | select(.path_id==$id)).lists[$p] = $l[0]' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
             done
           done
           for p in toprefs locations sizes systems browsers languages campaigns; do
-            LIST=$(get "stats/$p?start=$S&end=$E&limit=100" | jq '[(.stats // [])[] | {id, name, count}]')
-            jq --argjson l "$LIST" --arg p "$p" '. + {($p): $l}' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
+            get "stats/$p?start=$S&end=$E&limit=100" | jq '[(.stats // [])[] | {id, name, count}]' > list.tmp.json
+            jq --slurpfile l list.tmp.json --arg p "$p" '. + {($p): $l[0]}' data.tmp.json > data.next.json && mv data.next.json data.tmp.json
           done
           # les chiffres ne sont jamais publiés en clair : seul data.json chiffré est enregistré
           node .github/scripts/chiffrer-stats.js data.tmp.json data.json
-          rm -f data.tmp.json data.next.json resp.json
 
       - name: Enregistrer le fichier data.json sur stats-data
         run: |
