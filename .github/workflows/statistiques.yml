@@ -46,15 +46,20 @@ jobs:
           STATS_PASSPHRASE: ${{ secrets.STATS_PASSPHRASE }}
         run: |
           set -euo pipefail
+          trap 'rm -f data.tmp.json data.next.json hits.tmp.json refs.tmp.json list.tmp.json resp.json' EXIT
           if [ -z "${GC_TOKEN:-}" ]; then echo "Le secret GOATCOUNTER_TOKEN est absent."; exit 1; fi
           if [ ${#STATS_PASSPHRASE} -lt 12 ]; then echo "Le secret STATS_PASSPHRASE est absent ou trop court (12 caractères minimum)."; exit 1; fi
           B="https://kvesservicisesandtech.goatcounter.com/api/v0"
           S=$(date -u -d '90 days ago' +%Y-%m-%dT00:00:00Z)
           E=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           get() {
-            code=$(curl -sS -o resp.json -w '%{http_code}' -H "Authorization: Bearer $GC_TOKEN" -H "Content-Type: application/json" "$B/$1" || echo 000)
+            local code
+            if ! code=$(curl -sS -o resp.json -w '%{http_code}' -H "Authorization: Bearer $GC_TOKEN" -H "Content-Type: application/json" "$B/$1"); then
+              echo "ERREUR réseau pendant la requête : /$1" >&2
+              return 1
+            fi
             sleep 0.6
-            if [ "$code" != "200" ]; then echo "ERREUR $code sur : /$1" >&2; head -c 300 resp.json >&2; echo >&2; echo '{}'; return 0; fi
+            if [ "$code" != "200" ]; then echo "ERREUR HTTP $code sur : /$1" >&2; head -c 300 resp.json >&2; echo >&2; return 1; fi
             cat resp.json
           }
           TOTAL=$(get "stats/total?start=$S&end=$E" | jq '.total // 0')
@@ -82,7 +87,6 @@ jobs:
           done
           # les chiffres ne sont jamais publiés en clair : seul data.json chiffré est enregistré
           node .github/scripts/chiffrer-stats.js data.tmp.json data.json
-          rm -f data.tmp.json data.next.json hits.tmp.json refs.tmp.json list.tmp.json resp.json
 
       - name: Enregistrer le fichier data.json sur stats-data
         run: |
