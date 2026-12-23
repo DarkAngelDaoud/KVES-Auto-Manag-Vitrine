@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/sitemap.xml
