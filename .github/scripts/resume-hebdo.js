@@ -14,18 +14,24 @@ else { fin.setUTCDate(fin.getUTCDate() - ((fin.getUTCDay() + 6) % 7)); deb = new
 const quoi = MOIS ? 'mois' : 'semaine', nomMois = d => d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 let OBJ = {}; try { OBJ = JSON.parse(fs.readFileSync('objectifs.json', 'utf8')); } catch (e) {}
 const V = [['auto', 'Auto Manag KVES', /auto-manag/i], ['cm', 'Coach-Mass KVES', /coach-mass/i]];
-const RS = [[/whatsapp-?(pro|business)|w4b/, 'WhatsApp Business'], [/whatsapp|wa\.me/, 'WhatsApp'], [/facebook|fb\.(me|com)|^fb$/, 'Facebook'], [/instagram/, 'Instagram'], [/linkedin|lnkd\.in/, 'LinkedIn'], [/snapchat|^snap$/, 'Snapchat'], [/tiktok/, 'TikTok']];
-const nomSource = n => { if (!n) return 'Accès direct'; for (const [re, nom] of RS) if (re.test(n)) return nom; if (/^qr/.test(n)) return 'QR code'; if (/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|qwant)\./.test(n)) return 'Recherche'; return n.replace(/^www\./, ''); };
+const RS = [[/whatsapp-?(pro|business)|w4b/, 'WhatsApp Business'], [/whatsapp|wa\.me/, 'WhatsApp'], [/facebook|fb\.(me|com)|^fb$/, 'Facebook'], [/instagram/, 'Instagram'], [/linkedin|lnkd\.in/, 'LinkedIn'], [/snapchat|^snap$/, 'Snapchat'], [/tiktok/, 'TikTok'], [/youtube|youtu\.be/, 'YouTube'], [/(^|\.|\/)threads\.(net|com)/, 'Threads'], [/twitter|(^|\.|\/)t\.co($|\/)|(^|\.|\/)x\.com/, 'X']];
+// étiquette « réseau » ou « réseau-nom-de-la-vidéo » (?ref=), à lire avant la trace laissée par le site d'origine
+const ETIQ = /^(whatsapp-pro|google-profil|facebook|instagram|tiktok|youtube|whatsapp|snapchat|linkedin|threads|x)(-|$)/;
+const NOMS = { 'whatsapp-pro': 'WhatsApp Business', 'google-profil': 'Fiche Google', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', whatsapp: 'WhatsApp', snapchat: 'Snapchat', linkedin: 'LinkedIn', threads: 'Threads', x: 'X' };
+const nomSource = n => { if (!n) return 'Accès direct'; const e = ETIQ.exec(n); if (e) return NOMS[e[1]]; for (const [re, nom] of RS) if (re.test(n)) return nom; if (/^qr/.test(n)) return 'QR code'; if (/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|qwant)\./.test(n)) return 'Recherche'; return n.replace(/^www\./, ''); };
 const fr = n => Number(n || 0).toLocaleString('fr-FR'), jourFr = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 (async () => {
   const q = (a, b) => `start=${a.toISOString().slice(0, 19)}Z&end=${b.toISOString().slice(0, 19)}Z&limit=100`;
   const sem = (await get('/stats/hits?' + q(deb, fin))).hits || [], prec = (await get('/stats/hits?' + q(avant, deb))).hits || [];
   const total = (l, re, ev) => l.filter(h => !!h.event === ev && (!re || re.test(h.path || ''))).reduce((s, h) => s + (h.stats || []).reduce((x, d) => x + (d.daily || 0), 0), 0);
-  const lignes = [], tot = total(sem, null, false), totP = total(prec, null, false);
+  // un visiteur qui passe d'une vitrine à l'autre n'est compté qu'une fois dans le total
+  const VERS = /-vers-(coach-mass|auto-manag)$/i, pas = total(sem, VERS, true);
+  const lignes = [], tot = Math.max(0, total(sem, null, false) - pas), totP = Math.max(0, total(prec, null, false) - total(prec, VERS, true));
   const evo = (a, b) => b ? (a >= b ? '+' : '−') + Math.abs(Math.round((a - b) / b * 100)) + ' %' : 'nouveau';
   for (const [, nom, re] of V) lignes.push(`- ${nom} : ${fr(total(sem, re, false))} visites (${evo(total(sem, re, false), total(prec, re, false))})`);
+  if (pas) lignes.push(`- ${fr(pas)} passage${pas > 1 ? 's' : ''} d'une vitrine à l'autre, compté${pas > 1 ? 's' : ''} une seule fois dans le total`);
   const src = new Map();
-  for (const h of sem.filter(h => !h.event)) { const r = await get(`/stats/hits/${h.path_id}?` + q(deb, fin)); for (const x of r.refs || []) { const n = (x.name || '').trim().toLowerCase(); if (/^test/.test(n)) continue; const k = nomSource(n); src.set(k, (src.get(k) || 0) + x.count); } }
+  for (const h of sem.filter(h => !h.event)) { const r = await get(`/stats/hits/${h.path_id}?` + q(deb, fin)); for (const x of r.refs || []) { const n = (x.name || '').trim().toLowerCase(); if (/^test|kves-(auto-manag|coach-mass)-vitrine/.test(n)) continue; const k = nomSource(n); src.set(k, (src.get(k) || 0) + x.count); } }
   const top = [...src].filter(([k]) => k !== 'Accès direct').sort((a, b) => b[1] - a[1]).slice(0, 3);
   const wa = sem.filter(h => h.event && /whatsapp/i.test(h.path)).reduce((s, h) => s + (h.stats || []).reduce((x, d) => x + (d.daily || 0), 0), 0);
   const contP = MOIS ? prec.filter(h => h.event && /whatsapp|appel|e-?mail/i.test(h.path)).reduce((s, h) => s + (h.stats || []).reduce((x, d) => x + (d.daily || 0), 0), 0) : null;

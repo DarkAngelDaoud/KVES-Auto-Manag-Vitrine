@@ -19,7 +19,7 @@ Page de présentation de **Auto Manag KVES**, publiée avec GitHub Pages. Le cod
 | `sitemap.xml` | Plan du site pour les moteurs de recherche |
 | `tableau-de-bord.html`, `tdb.js`, `tdb.css` | Tableau de bord des visites, **protégé par une phrase secrète** |
 | `data.json` | Statistiques de visites **chiffrées** (illisibles sans la phrase secrète) |
-| `.github/workflows/statistiques.yml` | Met à jour `data.json` toutes les 6 heures depuis GoatCounter |
+| `.github/workflows/statistiques.yml` | Met à jour `data.json` plusieurs fois par jour depuis GoatCounter |
 | `.github/workflows/codeql.yml` | Analyse de sécurité automatique du code |
 
 ## Statistiques de visites
