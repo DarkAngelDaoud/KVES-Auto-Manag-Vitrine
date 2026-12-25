@@ -15,6 +15,11 @@ Tableau de bord des visites (les deux vitrines, filtre Tout / Auto-Manag / Coach
    WhatsApp Business : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/wapro
    Snapchat          : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/snap
    LinkedIn          : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/in
+   TikTok            : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/tt
+   YouTube           : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/yt
+   X                 : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/x
+   Threads           : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/th
+   Fiche Google      : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/g
    Chaque lien ouvre la vitrine et la compte dans le bloc « Réseaux sociaux » du tableau de bord.
    Le partage affiche une carte avec l'image img/apercu.jpg, le titre et la description de la vitrine.
    WhatsApp et Snapchat ne disent jamais d'où vient le visiteur : sans lien court, la visite compte en « Accès direct ».
@@ -25,6 +30,8 @@ Tableau de bord des visites (les deux vitrines, filtre Tout / Auto-Manag / Coach
    - Snapchat : ?ref=snapchat            - Facebook : ?ref=facebook
    - WhatsApp : ?ref=whatsapp            - Application : ?ref=app
    - Vidéo FR : ?ref=video-fr            - Vidéo darija : ?ref=video-darija    - Vidéo arabe : ?ref=video-arabe
+   - Une vidéo précise : ?ref=RESEAU-nom-de-la-video (ex. ?ref=tiktok-facture-en-20-secondes, 40 caractères au plus) ;
+     le tableau de bord crée ce lien pour toi dans « Quelles vidéos marchent le mieux ? »
    - QR codes : ?ref=qr (général), ?ref=qr-affiche, ?ref=qr-carte, ?ref=qr-flyer, ?ref=qr-video
    Exemple : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/?ref=tiktok-bio
 

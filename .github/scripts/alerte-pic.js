@@ -21,8 +21,11 @@ async function get(p) {
 }
 const t = d => d.toISOString().slice(0, 19) + 'Z', q = (a, b) => `start=${t(a)}&end=${t(b)}&limit=100`;
 const visites = l => (l || []).filter(h => !h.event).reduce((s, h) => s + (h.count || 0), 0);
-const RS = [[/whatsapp-?(pro|business)|w4b/, 'WhatsApp Business'], [/whatsapp|wa\.me/, 'WhatsApp'], [/facebook|fb\.(me|com)|^fb$/, 'Facebook'], [/instagram/, 'Instagram'], [/linkedin|lnkd\.in/, 'LinkedIn'], [/snapchat|^snap$/, 'Snapchat'], [/tiktok/, 'TikTok']];
-const nomSource = n => { if (!n) return 'Accès direct'; for (const [re, nom] of RS) if (re.test(n)) return nom; if (/^qr/.test(n)) return 'QR code'; if (/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|qwant)\./.test(n)) return 'Recherche'; return n.replace(/^www\./, ''); };
+const RS = [[/whatsapp-?(pro|business)|w4b/, 'WhatsApp Business'], [/whatsapp|wa\.me/, 'WhatsApp'], [/facebook|fb\.(me|com)|^fb$/, 'Facebook'], [/instagram/, 'Instagram'], [/linkedin|lnkd\.in/, 'LinkedIn'], [/snapchat|^snap$/, 'Snapchat'], [/tiktok/, 'TikTok'], [/youtube|youtu\.be/, 'YouTube'], [/(^|\.|\/)threads\.(net|com)/, 'Threads'], [/twitter|(^|\.|\/)t\.co($|\/)|(^|\.|\/)x\.com/, 'X']];
+// étiquette « réseau » ou « réseau-nom-de-la-vidéo » (?ref=), à lire avant la trace laissée par le site d'origine
+const ETIQ = /^(whatsapp-pro|google-profil|facebook|instagram|tiktok|youtube|whatsapp|snapchat|linkedin|threads|x)(-|$)/;
+const NOMS = { 'whatsapp-pro': 'WhatsApp Business', 'google-profil': 'Fiche Google', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', whatsapp: 'WhatsApp', snapchat: 'Snapchat', linkedin: 'LinkedIn', threads: 'Threads', x: 'X' };
+const nomSource = n => { if (!n) return 'Accès direct'; const e = ETIQ.exec(n); if (e) return NOMS[e[1]]; for (const [re, nom] of RS) if (re.test(n)) return nom; if (/^qr/.test(n)) return 'QR code'; if (/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|qwant)\./.test(n)) return 'Recherche'; return n.replace(/^www\./, ''); };
 (async () => {
   const now = new Date(); now.setUTCMinutes(0, 0, 0); now.setTime(now.getTime() + H); // jusqu'à la fin de l'heure en cours
   const cur = (await get('/stats/hits?' + q(new Date(now - 3 * H), now))).hits || [];
@@ -36,7 +39,7 @@ const nomSource = n => { if (!n) return 'Accès direct'; for (const [re, nom] of
   for (const h of cur.filter(h => !h.event && h.count)) {
     par.push(`- ${/coach-mass/i.test(h.path) ? 'Coach-Mass KVES' : /auto-manag/i.test(h.path) ? 'Auto Manag KVES' : h.path} : ${h.count}`);
     const r = await get(`/stats/hits/${h.path_id}?` + q(new Date(now - 3 * H), now));
-    for (const x of r.refs || []) { const n = (x.name || '').trim().toLowerCase(); if (/^test/.test(n)) continue; const k = nomSource(n); src.set(k, (src.get(k) || 0) + x.count); }
+    for (const x of r.refs || []) { const n = (x.name || '').trim().toLowerCase(); if (/^test|kves-(auto-manag|coach-mass)-vitrine/.test(n)) continue; const k = nomSource(n); src.set(k, (src.get(k) || 0) + x.count); }
   }
   const top = [...src].sort((a, b) => b[1] - a[1])[0];
   const corps = ['Bonjour,', '', `Pic de visites : ${nCur} visites ces 3 dernières heures (d'habitude environ ${Math.max(1, Math.round(habitude))}).`, '', ...par, '',

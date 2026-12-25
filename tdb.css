@@ -198,3 +198,38 @@ table.cmp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeri
 @media (max-width:900px){.kpi:last-child{grid-column:1/-1}}
 @media (max-width:560px){.cmp.jours{font-size:12.5px}.cmp.jours thead th{white-space:normal;vertical-align:bottom}}
 @media (prefers-reduced-motion:no-preference){.marque img{animation:marque .7s cubic-bezier(.2,.8,.2,1) both}@keyframes marque{from{opacity:0;transform:translateX(-14px)}}}
+
+/* pastille des filtres qui glisse */
+.seg{position:relative}.seg button{position:relative;z-index:1;flex:1;white-space:nowrap}.seg button[aria-pressed="true"],:root[data-theme="dark"] .seg button[aria-pressed="true"]{background:transparent}
+.seg{display:inline-grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr))}@media (max-width:360px){.seg button{font-size:13px;padding:8px 2px}.cmp{font-size:12.5px}.cmp tbody th{overflow-wrap:anywhere}}
+.pastille{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px - (var(--n,3) - 1)*2px)/var(--n,3));border-radius:9px;background:var(--navy);transform:translateX(calc(var(--k,0)*(100% + 2px)));transition:transform .32s cubic-bezier(.3,1.2,.4,1)}
+:root[data-theme="dark"] .pastille{background:var(--green)}
+/* à retenir */
+ul.retenir{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.retenir li{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:12px 14px;border-radius:12px;background:var(--soft);animation:glisse .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes glisse{from{opacity:0;transform:translateX(-12px)}}
+.retenir b{display:block;font-size:14.5px;line-height:1.35}.retenir div span{font-size:13.5px;color:var(--mute)}
+.retenir .ic{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:13px;font-weight:800;color:#fff;background:var(--navy)}
+.retenir .bon .ic{background:#0f8a50}.retenir .alerte .ic{background:#A85B00}:root[data-theme="dark"] .retenir .info .ic{background:#3F6F97}
+/* parcours */
+ol.entonnoir{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.entonnoir .et{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px}.entonnoir b{font-size:22px;font-weight:780;letter-spacing:-.01em}
+.entonnoir .barre{display:block;height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:4px 0}.entonnoir .barre i{border-radius:6px}
+.entonnoir small{color:var(--mute);font-size:12.5px}
+/* moyenne sur 7 jours */
+#chart .moy{fill:none;stroke:#A85B00;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;pointer-events:none;stroke-dasharray:1;animation:trace 1s .25s ease-out both}
+:root[data-theme="dark"] #chart .moy,:root[data-theme="dark"] .legende .l-moy{stroke:#F2B45C;background:#F2B45C}
+@keyframes trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.legende{flex-wrap:wrap}.legende .l-moy{background:#A85B00;height:3px;width:14px}
+/* vidéos */
+.createur{border-top:1px solid var(--line);margin-top:14px;padding-top:4px}
+.champs{display:grid;grid-template-columns:1fr 1fr 2fr;gap:10px}
+.champs label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--mute);min-width:0}
+.champs input,.champs select{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);width:100%;min-width:0}
+select:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.resultat{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--soft)}
+.resultat code{font-size:12.5px;overflow-wrap:anywhere}.copie:disabled{opacity:.5;cursor:default}
+#videos{margin-top:16px}
+@media (max-width:560px){.champs{grid-template-columns:1fr 1fr}.champs .large{grid-column:1/-1}#videos .row{grid-template-columns:1fr}#videos .row .barre{grid-column:1}.kpi b{font-size:26px}}
+/* les barres attendent que la carte soit à l'écran */
+.anime .card:not(.vu) :is(.barre i,.pile i,.jauge i,svg .bar,.moy,.retenir li){animation-play-state:paused}
