@@ -1,5 +1,11 @@
 'use strict';
 /* Vitrine KVES : récit au défilement, apparitions et bouton fixe. Sans ce fichier, la page reste complète. */
+/* Provenance (?ref=tiktok-bio…) transmise à l'autre vitrine KVES, pour que la visite y soit comptée pour le bon canal. */
+(() => {
+  const ref = new URLSearchParams(location.search).get('ref');
+  if (!ref || !/^[a-z0-9-]{1,40}$/i.test(ref)) return;
+  document.querySelectorAll('a[href*="/KVES-Coach-Mass-Vitrine/"]').forEach((a) => { const u = new URL(a.href); u.searchParams.set('ref', ref); a.href = u.href; });
+})();
 (() => {
   if (!('IntersectionObserver' in window)) return;
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
