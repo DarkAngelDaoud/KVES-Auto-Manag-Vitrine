@@ -87,7 +87,7 @@ function draw(){
  const auj=m[ds[ds.length-1]]||0,hm=hierMemeHeure(site),hier=hm!=null?hm:m[ds[ds.length-2]]||0,dh=auj-hier;
  kpi({lbl:'Aujourd’hui',val:[auj],evo:[(dh>0?'+':dh<0?'−':'±')+Math.abs(dh),dh>0?'up':dh<0?'down':''],note:hm!=null?'vs hier à la même heure ('+fr(hier)+')':'vs hier, journée entière ('+fr(hier)+')'});
  const ct=contacts(site,ds),nc=ct.n,pl=(n,m)=>fr(n)+' '+m+(n>1&&m!=='WhatsApp'?'s':'');
- kpi({lbl:'Contacts',val:[nc],evo:avant?ecart(nc,contacts(site,prevDs).n):null,note:nc?[[ct.wa,'WhatsApp'],[ct.tel,'appel'],[ct.mail,'e-mail']].filter(x=>x[0]).map(x=>pl(...x)).join(' · '):'clics sur WhatsApp, Appeler et E-mail'});
+ kpi({lbl:'Contacts',val:[nc],evo:avant?ecart(nc,contacts(site,prevDs).n):null,note:nc?[[ct.wa,'WhatsApp'],[ct.tel,'appel'],[ct.mail,'e-mail']].filter(x=>x[0]).map(x=>pl(...x)).join(' · '):'clics sur le bouton « Écrire »'});
  const ap=appli(site,ds);kpi({lbl:'Vers l’application',val:[ap.n],note:ap.taux!=null?frd(Math.min(100,ap.taux),0)+' % des visites'+(ds[0]<=DEB_APPLI?' depuis le 20 déc.':''):'clics comptés depuis le 19 déc.'});
  objectifCarte();
  kpi({lbl:'Réseaux sociaux',val:[pct(soc,stot),' %'],note:best?'1re source : '+best.nom+' ('+pct(best.count,stot)+' %)':'pas encore de provenance'});
