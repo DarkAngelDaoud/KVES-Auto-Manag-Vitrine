@@ -25,7 +25,8 @@ const RS = [[/whatsapp-?(pro|business)|w4b/, 'WhatsApp Business'], [/whatsapp|wa
 // étiquette « réseau » ou « réseau-nom-de-la-vidéo » (?ref=), à lire avant la trace laissée par le site d'origine
 const ETIQ = /^(whatsapp-pro|google-profil|facebook|instagram|tiktok|youtube|whatsapp|snapchat|linkedin|threads|x)(-|$)/;
 const NOMS = { 'whatsapp-pro': 'WhatsApp Business', 'google-profil': 'Fiche Google', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', whatsapp: 'WhatsApp', snapchat: 'Snapchat', linkedin: 'LinkedIn', threads: 'Threads', x: 'X' };
-const nomSource = n => { if (!n) return 'Accès direct'; const e = ETIQ.exec(n); if (e) return NOMS[e[1]]; for (const [re, nom] of RS) if (re.test(n)) return nom; if (/^qr/.test(n)) return 'QR code'; if (/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|qwant)\./.test(n)) return 'Recherche'; return n.replace(/^www\./, ''); };
+const AUTRES = { 'app-qr': 'Appli : QR code', 'app-partage': 'Appli : lien partagé' };
+const nomSource = n => { if (!n) return 'Accès direct'; const e = ETIQ.exec(n); if (e) return NOMS[e[1]]; if (AUTRES[n]) return AUTRES[n]; for (const [re, nom] of RS) if (re.test(n)) return nom; if (/^qr/.test(n)) return 'QR code'; if (/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|qwant)\./.test(n)) return 'Recherche'; return n.replace(/^www\./, ''); };
 (async () => {
   const now = new Date(); now.setUTCMinutes(0, 0, 0); now.setTime(now.getTime() + H); // jusqu'à la fin de l'heure en cours
   const cur = (await get('/stats/hits?' + q(new Date(now - 3 * H), now))).hits || [];
