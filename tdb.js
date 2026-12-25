@@ -60,7 +60,7 @@ const ETIQ=/^(whatsapp-pro|google-profil|facebook|instagram|tiktok|youtube|whats
 function reseau(n){const e=ETIQ.exec(n);if(e)return e[1];if(/whatsapp-?(pro|business)|w4b/.test(n))return 'whatsapp-pro';if(/whatsapp|(^|\W)wa\.me/.test(n))return 'whatsapp';if(/facebook|(^|\W)fb\.(me|com)|^fb$/.test(n))return 'facebook';if(/instagram/.test(n))return 'instagram';if(/linkedin|lnkd\.in/.test(n))return 'linkedin';if(/snapchat|^snap$/.test(n))return 'snapchat';if(/tiktok/.test(n))return 'tiktok';if(/youtube|youtu\.be/.test(n))return 'youtube';if(/(^|\.|\/)threads\.(net|com)/.test(n))return 'threads';if(/twitter|(^|\.|\/)t\.co($|\/)|(^|\.|\/)x\.com/.test(n))return 'x';return null}
 const INTERNE=/kves-(auto-manag|coach-mass)-vitrine/;
 const FAM=[['social','Réseaux sociaux'],['liens','QR codes, vidéos et appli'],['recherche','Recherche (Google…)'],['sites','Autres sites'],['direct','Accès direct']];
-const AUTRES={'qr':'QR code','qr-affiche':'QR affiche','qr-carte':'QR carte de visite','qr-flyer':'QR flyer','qr-video':'QR dans les vidéos','video-fr':'Vidéo en français','video-darija':'Vidéo en darija','video-arabe':'Vidéo en arabe','app':'Application'};
+const AUTRES={'qr':'QR code','qr-affiche':'QR affiche','qr-carte':'QR carte de visite','qr-flyer':'QR flyer','qr-video':'QR dans les vidéos','video-fr':'Vidéo en français','video-darija':'Vidéo en darija','video-arabe':'Vidéo en arabe','app':'Application','app-qr':'Appli : QR code','app-partage':'Appli : lien partagé'};
 function classer(n){if(!n)return{fam:'direct',cle:'direct',nom:'Accès direct'};if(INTERNE.test(n))return{fam:'sites',cle:'interne',nom:'Ton autre vitrine'};const r=reseau(n);if(r){const x=RS.find(c=>c[0]===r);return{fam:r==='google-profil'?'recherche':'social',cle:r,nom:x[1],lien:LIENS.has(n)}}
  if(AUTRES[n])return{fam:'liens',cle:n,nom:AUTRES[n]};if(/^qr/.test(n))return{fam:'liens',cle:n,nom:'QR '+n.slice(2).replace(/^-/,'')};
  if(/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|qwant|yandex|baidu)\./.test(n)||/^(google|bing|duckduckgo)$/.test(n))return{fam:'recherche',cle:'recherche',nom:'Recherche (Google, Bing…)'};
@@ -91,7 +91,7 @@ function draw(){
  const ap=appli(site,ds);kpi({lbl:'Vers l’application',val:[ap.n],note:ap.taux!=null?frd(Math.min(100,ap.taux),0)+' % des visites'+(ds[0]<=DEB_APPLI?' depuis le 20 déc.':''):'clics comptés depuis le 19 déc.'});
  objectifCarte();
  kpi({lbl:'Réseaux sociaux',val:[pct(soc,stot),' %'],note:best?'1re source : '+best.nom+' ('+pct(best.count,stot)+' %)':'pas encore de provenance'});
- retenirCarte({ds,tot,prev,avant,src,ct,ap});parcoursCarte(tot,ct,ap);videosCarte();compareCarte(ds,avant?prevDs:null);sourcesCarte(src,stot);courbe(ds,vals,m);lists();reseauxCarte(src);quandCarte(ds);liensCarte();entete();observer();
+ retenirCarte({ds,tot,prev,avant,src,ct,ap});parcoursCarte(tot,ct,ap);videosCarte();qrCarte();compareCarte(ds,avant?prevDs:null);sourcesCarte(src,stot);courbe(ds,vals,m);lists();reseauxCarte(src);quandCarte(ds);liensCarte();entete();observer();
 }
 /* les deux vitrines côte à côte, quel que soit le filtre */
 function compareCarte(ds,prevDs){const c=$('#compare');c.hidden=false;c.replaceChildren(h('h2','','Les deux vitrines côte à côte'),h('p','sous-t',range+' derniers jours'));
@@ -277,6 +277,31 @@ function videosCarte(){const c=$('#videos');c.hidden=false;if(c.contains(documen
  f.appendChild(h('p','note','Sur TikTok et Instagram, le lien n’est pas cliquable sous la vidéo : place dans ta bio celui de la vidéo du moment.'));c.appendChild(f)}
 function videosListe(){const z=h('div','vliste'),V=videos();if(!V.length){z.appendChild(h('p','empty','Aucune vidéo suivie pour l’instant. Crée un lien ci-dessous et utilise-le à la place du lien habituel.'));return z}
  const mx=Math.max(1,...V.map(x=>x.v)),ol=h('ol','classement podium');V.slice(0,8).forEach((x,i)=>{const li=h('li','row'),t=h('span','nom');t.appendChild(h('span','rang',String(i+1)));t.appendChild(document.createTextNode(x.nom));li.appendChild(t);const n=h('span','n',fr(x.v)+' visite'+(x.v>1?'s':''));n.appendChild(h('small','','· '+fr(x.a)+' vers l’appli · '+fr(x.c)+' contact'+(x.c>1?'s':'')));li.appendChild(n);li.appendChild(barre(x.v,mx,i===0?'vert':'bleu'));ol.appendChild(li)});z.appendChild(ol);return z}
+/* ---------- QR codes par support : PNG hors ligne (niveau M, sans logo sur les modules) ---------- */
+const QR_SUPPORTS=[['qr-affiche','Affiche'],['qr-carte','Carte de visite'],['qr-flyer','Flyer'],['qr-video','Vidéo']];
+let QR_SEL={v:'auto',s:'qr-affiche'};
+function qrCarte(){const c=$('#qrcodes');if(!c)return;if(typeof QR==='undefined'){c.hidden=true;return}
+ c.hidden=false;if(c.contains(document.activeElement)&&/SELECT/.test(document.activeElement.tagName))return;
+ c.replaceChildren(h('h2','','QR codes par support'),h('p','sous-t','Prêts à imprimer · hors ligne (niveau M, sans logo sur les modules)'));
+ const gr=h('div','qr-grille'),gauche=h('div'),champs=h('div','champs qr-champs');
+ const sel=(lbl,opts,val,on)=>{const l=h('label','',lbl),x=document.createElement('select');opts.forEach(([v,t])=>{const o=h('option','',t);o.value=v;x.appendChild(o)});x.value=val;x.addEventListener('change',()=>{on(x.value);maj()});l.appendChild(x);champs.appendChild(l)};
+ sel('Vitrine',[['auto','Auto-Manag'],['cm','Coach-Mass']],QR_SEL.v,v=>{QR_SEL.v=v});
+ sel('Support',QR_SUPPORTS,QR_SEL.s,v=>{QR_SEL.s=v});
+ gauche.appendChild(champs);
+ const r=h('div','resultat'),code=h('code');r.setAttribute('aria-live','polite');r.appendChild(code);gauche.appendChild(r);
+ const act=h('div','qr-actions'),cp=h('button','copie','Copier le lien'),dl=h('a','copie','Télécharger PNG (1024 px)');cp.type='button';act.appendChild(cp);act.appendChild(dl);gauche.appendChild(act);
+ const info=h('p','note');gauche.appendChild(info);
+ const prev=h('div','qr-prev'),img=document.createElement('img'),cap=h('small','note');cap.hidden=true;prev.appendChild(img);prev.appendChild(cap);
+ gr.appendChild(gauche);gr.appendChild(prev);c.appendChild(gr);
+ let url='';
+ const maj=()=>{const sObj=QR_SUPPORTS.find(x=>x[0]===QR_SEL.s)||QR_SUPPORTS[0],nomS=sObj[1];
+  url=URL_V[QR_SEL.v]+'?ref='+QR_SEL.s;code.textContent=url.replace('https://','');
+  const legende=COUL[QR_SEL.v]+' KVES · '+nomS,fichier='kves-qr-'+QR_SEL.v+'-'+QR_SEL.s+'.png';
+  try{const data=QR.dataUrl(url,1024,legende);img.src=data;img.alt='QR code '+legende;dl.href=data;dl.download=fichier;dl.hidden=false;cap.hidden=true;cap.textContent=''}
+  catch(e){img.removeAttribute('src');img.alt='';dl.hidden=true;cap.hidden=false;cap.textContent='Erreur de génération du QR code.'}
+  info.textContent=url.length+' caractères · les QR codes avec logo intégré dans les applications utilisent /q (58 caractères max).'};
+ cp.onclick=async()=>{try{await navigator.clipboard.writeText(url);cp.textContent='Copié ✓'}catch(e){cp.textContent='Échec'}setTimeout(()=>{cp.textContent='Copier le lien'},1800)};
+ maj()}
 /* les barres se dessinent quand la carte arrive à l'écran */
 let VUE=null;function observer(){if(CALME||!('IntersectionObserver' in window))return;document.documentElement.classList.add('anime');if(!VUE)VUE=new IntersectionObserver(L=>L.forEach(x=>{if(x.isIntersecting){x.target.classList.add('vu');VUE.unobserve(x.target)}}),{rootMargin:'0px 0px -40px 0px'});document.querySelectorAll('.card:not(.vu)').forEach(x=>VUE.observe(x))}
 draw();noterVu();

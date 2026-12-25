@@ -233,3 +233,13 @@ select:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 @media (max-width:560px){.champs{grid-template-columns:1fr 1fr}.champs .large{grid-column:1/-1}#videos .row{grid-template-columns:1fr}#videos .row .barre{grid-column:1}.kpi b{font-size:26px}}
 /* les barres attendent que la carte soit à l'écran */
 .anime .card:not(.vu) :is(.barre i,.pile i,.jauge i,svg .bar,.moy,.retenir li){animation-play-state:paused}
+/* QR codes par support */
+#qrcodes{margin-top:16px}
+.qr-grille{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:start;margin-top:10px}
+.qr-champs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.qr-prev{display:grid;justify-items:center;gap:8px;padding:8px;border-radius:12px;background:#fff;border:1px solid var(--line)}
+.qr-prev img{display:block;width:184px;height:auto;max-width:100%;border-radius:6px}
+.qr-prev .note{color:#c0392b;margin:0;text-align:center}
+.qr-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.qr-actions a.copie{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+@media (max-width:600px){.qr-grille{grid-template-columns:1fr}.qr-champs{grid-template-columns:1fr 1fr}.qr-prev{justify-self:center;width:100%;max-width:240px}}
