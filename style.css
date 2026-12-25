@@ -242,3 +242,7 @@ html{scroll-padding-top:16px}body{overflow-x:clip}
 @supports (animation-timeline:view()){footer .kves img{animation:logo linear both;animation-timeline:view();animation-range:entry 0% entry 90%}}
 @media (hover:hover){.btn:not(.fixe):hover{transform:translateY(-2px)}}
 }
+/* lien vers l'autre vitrine KVES, sous le bouton principal */
+.vers{display:table;margin:14px 0 0;padding:12px 22px;border:2px solid currentColor;border-radius:14px;color:#fff;font-size:16px;font-weight:700;text-decoration:none}
+:root[data-fete] .hero .vers{color:var(--ffg)}
+@media (max-width:799px){.vers{margin-inline:auto}}
