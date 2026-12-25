@@ -1,320 +1,1238 @@
 'use strict';
-(async()=>{
-/* affichage clair par défaut, sombre au choix */
-const TH='kves-tdb-theme',theme=()=>document.documentElement.dataset.theme==='dark';
-try{if(localStorage.getItem(TH)==='dark')document.documentElement.dataset.theme='dark'}catch(e){}
-const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg';
-const el=(t,a={},tx)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(tx!=null)e.textContent=tx;return e};
-const h=(t,c,tx)=>{const e=document.createElement(t);if(c)e.className=c;if(tx!=null)e.textContent=tx;return e};
-const fr=n=>Number(n||0).toLocaleString('fr-FR');
-/* statistiques chiffrées (PBKDF2-SHA256 + AES-256-GCM) : la phrase secrète est celle du secret GitHub STATS_PASSPHRASE */
-const b64=x=>Uint8Array.from(atob(x),ch=>ch.charCodeAt(0)),MEM='kves-stats-pw';
-async function dechiffrer(E,pw){const S=crypto.subtle,k=await S.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);const key=await S.deriveKey({name:'PBKDF2',salt:b64(E.salt),iterations:E.iter,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);return JSON.parse(new TextDecoder().decode(await S.decrypt({name:'AES-GCM',iv:b64(E.iv)},key,b64(E.ct))))}
-function ouvrir(E){return new Promise(res=>{const f=$('#verrou'),i=$('#vpw'),m=$('#vmsg'),c=$('#vmem');
-const essai=async(pw,auto)=>{try{const d=await dechiffrer(E,pw);PW=pw;if(c.checked&&!auto)try{sessionStorage.setItem(MEM,pw)}catch(e){}f.hidden=true;res(d)}catch(e){if(auto){try{sessionStorage.removeItem(MEM)}catch(_){}m.textContent=''}else m.textContent='Phrase secrète incorrecte.';f.hidden=false;i.focus()}};
-$('#attente').hidden=true;
-f.addEventListener('submit',ev=>{ev.preventDefault();m.textContent='Ouverture…';essai(i.value,false)});
-$('#voubli').addEventListener('click',()=>{try{sessionStorage.removeItem(MEM);localStorage.removeItem(MEM)}catch(e){}location.reload()});
-let mem=null;try{localStorage.removeItem(MEM);mem=sessionStorage.getItem(MEM)}catch(e){}
-if(mem)essai(mem,true);else{f.hidden=false;i.focus()}})}
-const brut=async()=>{try{const r=await fetch('https://raw.githubusercontent.com/DarkAngelDaoud/KVES-Auto-Manag-Vitrine/stats-data/data.json?'+Date.now(),{cache:'no-store'});if(r.ok)return await r.json()}catch(e){}try{return await (await fetch('data.json?'+Date.now(),{cache:'no-store'})).json()}catch(e){return null}};
-{const b=$('#vtheme'),maj=()=>{b.textContent=theme()?'Affichage clair':'Affichage sombre'};b.addEventListener('click',()=>{const d=!theme();if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{d?localStorage.setItem(TH,'dark'):localStorage.removeItem(TH)}catch(e){}maj()});maj()}
-let PW=null,CT=null,D=await brut(),OBJ=null;try{OBJ=await (await fetch('objectifs.json?'+Date.now(),{cache:'no-store'})).json()}catch(e){}
-if(D&&D.ct){CT=D.ct;D=await ouvrir(D)}
-if(!D||!D.updated){$('#attente').hidden=false;$('#attente').textContent="En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";return}
-$('#attente').hidden=true;['.ctl','#courbe','#sources','#reseaux','#quand','#liens'].forEach(q=>{$(q).hidden=false});
-const SITES=[['all','Tout'],['auto','Auto-Manag'],['cm','Coach-Mass']],RANGES=[[7,'7 jours'],[30,'30 jours'],[90,'90 jours']];
-/* un clic appartient à la vitrine qui commence son nom (auto-manag-vers-coach-mass = Auto-Manag) */
-const match=(p,s)=>{if(s==='all')return true;const e=/^(auto-manag|coach-mass)-/i.exec(p||'');return e?(e[1].toLowerCase()==='auto-manag'?'auto':'cm')===s:(s==='auto'?/auto-manag/i:/coach-mass/i).test(p||'')};
-/* passages d'une vitrine à l'autre : le même visiteur ne compte qu'une fois dans « Tout » */
-const versSite=p=>/-vers-coach-mass$/i.test(p||'')?'cm':/-vers-auto-manag$/i.test(p||'')?'auto':null;
-const PREF='kves-tdb-filtres';let site='all',range=30;try{const p=JSON.parse(localStorage.getItem(PREF)||'{}');if(SITES.some(x=>x[0]===p.site))site=p.site;if(RANGES.some(x=>x[0]===p.range))range=p.range}catch(e){}
-const garder=()=>{try{localStorage.setItem(PREF,JSON.stringify({site,range}))}catch(e){}};
-const TEST=n=>/^test/i.test(String(n||'').trim());
-/* contacts : clics sur WhatsApp, Appeler et E-mail dans les vitrines (événements GoatCounter) */
-const typeContact=p=>/whatsapp/i.test(p||'')?'wa':/appel/i.test(p||'')?'tel':/e-?mail/i.test(p||'')?'mail':null;
-function contacts(s,ds){const set=new Set(ds),c={wa:0,tel:0,mail:0};(D.hits||[]).forEach(x=>{const t=x.event&&match(x.path||'',s)&&typeContact(x.path);if(t)(x.stats||[]).forEach(d=>{if(set.has(d.day))c[t]+=d.daily||0})});c.n=c.wa+c.tel+c.mail;return c}
-/* clics sur « Ouvrir l'application » : comptés depuis le soir du 19 décembre 2026 ; le taux part du premier jour complet, le 20 */
-const DEB_APPLI='2026-12-19';
-function appli(s,ds){const m=perDay(s),u=ds.filter(d=>d>=DEB_APPLI),set=new Set(u),v=sum(u.filter(d=>d>DEB_APPLI).map(d=>m[d]||0));let n=0,nt=0;(D.hits||[]).forEach(x=>{if(x.event&&match(x.path||'',s)&&/-appli$/i.test(x.path||''))(x.stats||[]).forEach(d=>{if(set.has(d.day)){n+=d.daily||0;if(d.day>DEB_APPLI)nt+=d.daily||0}})});return{n,taux:v?nt/v*100:null}}
-const COUL={auto:'Auto-Manag',cm:'Coach-Mass'};
-function perDay(s){if(s==='all'){const a=net('auto'),c=net('cm'),m={};for(const k in a)m[k]=(m[k]||0)+a[k];for(const k in c)m[k]=(m[k]||0)+c[k];return m}const m={};(D.hits||[]).forEach(x=>{if(x.event||!match(x.path||'',s))return;(x.stats||[]).forEach(d=>{m[d.day]=(m[d.day]||0)+(d.daily||0)})});return m}
-function arrivees(s){const m={};(D.hits||[]).forEach(x=>{if(x.event&&versSite(x.path)===s)(x.stats||[]).forEach(d=>{m[d.day]=(m[d.day]||0)+(d.daily||0)})});return m}
-function net(s){const m=perDay(s),a=arrivees(s);for(const d in a)if(m[d])m[d]=Math.max(0,m[d]-a[d]);return m}
-/* passages au départ de la vitrine s */
-const passages=(s,ds)=>{const m=arrivees(s==='auto'?'cm':'auto');return sum(ds.map(d=>m[d]||0))};
-/* visites d'hier jusqu'à la même heure que la dernière mise à jour : comparer à la journée entière ferait croire à une baisse */
-function hierMemeHeure(s){const u=new Date(D.updated),auj=iso(new Date());if(iso(u)!==auj)return null;const h=u.getUTCHours(),part=u.getUTCMinutes()/60,h0=new Date(u);h0.setUTCDate(h0.getUTCDate()-1);const j=iso(h0);let n=0,vu=false;
- (D.hits||[]).forEach(x=>{const v=!x.event&&match(x.path||'',s)?1:x.event&&s==='all'&&versSite(x.path)?-1:0;if(!v)return;(x.stats||[]).forEach(d=>{if(d.day!==j||!Array.isArray(d.hourly))return;if(v>0)vu=true;d.hourly.forEach((q,i)=>{n+=v*(i<h?q||0:i===h?(q||0)*part:0)})})});return vu?Math.max(0,Math.round(n)):null}
-const iso=d=>d.toISOString().slice(0,10);
-function days(n){const out=[],end=new Date(Math.max(Date.now(),+new Date(D.updated)));for(let i=n-1;i>=0;i--){const d=new Date(end);d.setUTCDate(d.getUTCDate()-i);out.push(iso(d))}return out}
-function seg(box,items,cur,on){const k=Math.max(0,items.findIndex(x=>x[0]===cur));if(box.childElementCount===items.length+1){box.style.setProperty('--k',k);[...box.querySelectorAll('button')].forEach((b,i)=>b.setAttribute('aria-pressed',String(items[i][0]===cur)));return}
- box.replaceChildren();box.style.setProperty('--n',items.length);box.style.setProperty('--k',k);const pa=h('i','pastille');pa.setAttribute('aria-hidden','true');box.appendChild(pa);items.forEach(([v,l])=>{const b=h('button','',l);b.type='button';b.setAttribute('aria-pressed',String(v===cur));b.onclick=()=>{on(v)};box.appendChild(b)})}
-const pct=(a,b)=>b?Math.round(a/b*100):0,sum=a=>a.reduce((x,y)=>x+y,0);
-const URL_V={auto:'https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/',cm:'https://darkangeldaoud.github.io/KVES-Coach-Mass-Vitrine/'};
-/* réseaux sociaux : lien court (?ref=) ou trace laissée par le réseau (l.facebook.com, lnkd.in…) */
-const RS=[['facebook','Facebook','fb','#1877F2'],['instagram','Instagram','ig','#E1306C'],['tiktok','TikTok','tt','#111111'],['youtube','YouTube','yt','#FF0000'],['whatsapp','WhatsApp','wa','#25D366'],['whatsapp-pro','WhatsApp Business','wapro','#128C7E'],['snapchat','Snapchat','snap','#F7D400'],['linkedin','LinkedIn','in','#0A66C2'],['x','X','x','#536471'],['threads','Threads','th','#7A4FF0'],['google-profil','Fiche Google','g','#34A853']];
-const LIENS=new Set(['facebook','instagram','instagram-bio','whatsapp','whatsapp-pro','snapchat','linkedin','tiktok-bio','youtube','x','threads','google-profil']);
-/* étiquette « réseau » ou « réseau-nom-de-la-vidéo » d'abord, puis la trace laissée par le site d'origine */
-const ETIQ=/^(whatsapp-pro|google-profil|facebook|instagram|tiktok|youtube|whatsapp|snapchat|linkedin|threads|x)(?:-(.+))?$/;
-function reseau(n){const e=ETIQ.exec(n);if(e)return e[1];if(/whatsapp-?(pro|business)|w4b/.test(n))return 'whatsapp-pro';if(/whatsapp|(^|\W)wa\.me/.test(n))return 'whatsapp';if(/facebook|(^|\W)fb\.(me|com)|^fb$/.test(n))return 'facebook';if(/instagram/.test(n))return 'instagram';if(/linkedin|lnkd\.in/.test(n))return 'linkedin';if(/snapchat|^snap$/.test(n))return 'snapchat';if(/tiktok/.test(n))return 'tiktok';if(/youtube|youtu\.be/.test(n))return 'youtube';if(/(^|\.|\/)threads\.(net|com)/.test(n))return 'threads';if(/twitter|(^|\.|\/)t\.co($|\/)|(^|\.|\/)x\.com/.test(n))return 'x';return null}
-const INTERNE=/kves-(auto-manag|coach-mass)-vitrine/;
-const FAM=[['social','Réseaux sociaux'],['liens','QR codes, vidéos et appli'],['recherche','Recherche (Google…)'],['sites','Autres sites'],['direct','Accès direct']];
-const AUTRES={'qr':'QR code','qr-affiche':'QR affiche','qr-carte':'QR carte de visite','qr-flyer':'QR flyer','qr-video':'QR dans les vidéos','video-fr':'Vidéo en français','video-darija':'Vidéo en darija','video-arabe':'Vidéo en arabe','app':'Application','app-qr':'Appli : QR code','app-partage':'Appli : lien partagé'};
-function classer(n){if(!n)return{fam:'direct',cle:'direct',nom:'Accès direct'};if(INTERNE.test(n))return{fam:'sites',cle:'interne',nom:'Ton autre vitrine'};const r=reseau(n);if(r){const x=RS.find(c=>c[0]===r);return{fam:r==='google-profil'?'recherche':'social',cle:r,nom:x[1],lien:LIENS.has(n)}}
- if(AUTRES[n])return{fam:'liens',cle:n,nom:AUTRES[n]};if(/^qr/.test(n))return{fam:'liens',cle:n,nom:'QR '+n.slice(2).replace(/^-/,'')};
- if(/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|qwant|yandex|baidu)\./.test(n)||/^(google|bing|duckduckgo)$/.test(n))return{fam:'recherche',cle:'recherche',nom:'Recherche (Google, Bing…)'};
- return{fam:'sites',cle:'site:'+n,nom:n.replace(/^https?:\/\//,'').replace(/^www\./,'')}}
-/* provenances de la période choisie (refs7 / refs30 / refs90 depuis la mise à jour du workflow ; sinon 90 jours) */
-let refsPeriode=true;
-function refsDe(x){const k='refs'+range;if(x[k])return x[k];refsPeriode=false;return x.refs||[]}
-function sources(s=site){refsPeriode=true;const m=new Map();(D.hits||[]).forEach(x=>{if(x.event||!match(x.path||'',s))return;refsDe(x).forEach(r=>{const n=(r.name||'').trim().toLowerCase();if(TEST(n)||(s==='all'&&INTERNE.test(n)))return;const c=classer(n),e=m.get(c.cle)||{...c,count:0,lien:0,trace:0};e.count+=r.count;if(c.fam==='social')c.lien?e.lien+=r.count:e.trace+=r.count;m.set(c.cle,e)})});
- if(s==='all')(D.hits||[]).forEach(x=>{if(!x.event||!versSite(x.path))return;(x['refs'+range]||[]).forEach(r=>{const n=(r.name||'').trim().toLowerCase();if(!/^[a-z0-9-]{1,40}$/.test(n)||TEST(n))return;const e=m.get(classer(n).cle);if(e)e.count=Math.max(0,e.count-r.count)})});
- return [...m.values()].filter(e=>e.count>0).sort((a,b)=>(a.fam==='direct')-(b.fam==='direct')||b.count-a.count)}
-function barre(v,mx,coul){const b=h('span','barre');b.setAttribute('aria-hidden','true');if(v){const i=h('i',coul);i.style.width=Math.max(2,v/mx*100)+'%';b.appendChild(i)}return b}
-function draw(){
- seg($('#sites'),SITES,site,v=>{if(v===site)return;site=v;garder();draw()});seg($('#range'),RANGES,range,v=>{if(v===range)return;range=v;garder();draw()});
- const m=perDay(site),ds=days(range),vals=ds.map(d=>m[d]||0),tot=sum(vals);
- const prevDs=days(range*2).slice(0,range),prev=sum(prevDs.map(d=>m[d]||0)),m1=perDay('all'),j1=Object.keys(m1).filter(d=>m1[d]).sort()[0],avant=!!j1&&prevDs[0]>=j1; // comparer seulement si le compteur tournait déjà pendant toute la période d'avant
- const src=sources(),stot=sum(src.map(x=>x.count)),soc=sum(src.filter(x=>x.fam==='social').map(x=>x.count)),best=src.find(x=>x.fam!=='direct');
- // chiffres clés utiles
- const k=$('#kpis');k.replaceChildren();let ki=0;
- const kpi=({lbl,val,evo,note,spark})=>{const e=h('div','kpi');e.style.animationDelay=(ki++*60)+'ms';e.appendChild(h('span','lbl',lbl));const v=h('b');e.appendChild(v);
-  if(Array.isArray(val))compte(v,val[0],'kpi'+ki,val[1]||'',val[2]||0);else v.textContent=val;
-  const pd=h('div','pied');if(evo)pd.appendChild(h('span','evo '+evo[1],evo[0]));if(note)pd.appendChild(h('span','',note));e.appendChild(pd);if(spark)e.appendChild(spark);k.appendChild(e)};
- const ecart=(a,b)=>{if(!b)return null;const d=Math.round((a-b)/b*100);return [(d>0?'+':d<0?'−':'')+Math.abs(d)+' %',d>0?'up':d<0?'down':'']};
- kpi({lbl:'Visites · '+range+' jours',val:[tot],evo:avant?ecart(tot,prev):null,note:avant&&prev?'vs '+range+' j d’avant':'environ '+frd(tot/debut(ds).length,1)+' par jour',spark:spark(vals.slice(-debut(ds).length))});
- const auj=m[ds[ds.length-1]]||0,hm=hierMemeHeure(site),hier=hm!=null?hm:m[ds[ds.length-2]]||0,dh=auj-hier;
- kpi({lbl:'Aujourd’hui',val:[auj],evo:[(dh>0?'+':dh<0?'−':'±')+Math.abs(dh),dh>0?'up':dh<0?'down':''],note:hm!=null?'vs hier à la même heure ('+fr(hier)+')':'vs hier, journée entière ('+fr(hier)+')'});
- const ct=contacts(site,ds),nc=ct.n,pl=(n,m)=>fr(n)+' '+m+(n>1&&m!=='WhatsApp'?'s':'');
- kpi({lbl:'Contacts',val:[nc],evo:avant?ecart(nc,contacts(site,prevDs).n):null,note:nc?[[ct.wa,'WhatsApp'],[ct.tel,'appel'],[ct.mail,'e-mail']].filter(x=>x[0]).map(x=>pl(...x)).join(' · '):'clics sur le bouton « Écrire »'});
- const ap=appli(site,ds);kpi({lbl:'Vers l’application',val:[ap.n],note:ap.taux!=null?frd(Math.min(100,ap.taux),0)+' % des visites'+(ds[0]<=DEB_APPLI?' depuis le 20 déc.':''):'clics comptés depuis le 19 déc.'});
- objectifCarte();
- kpi({lbl:'Réseaux sociaux',val:[pct(soc,stot),' %'],note:best?'1re source : '+best.nom+' ('+pct(best.count,stot)+' %)':'pas encore de provenance'});
- retenirCarte({ds,tot,prev,avant,src,ct,ap});parcoursCarte(tot,ct,ap);videosCarte();qrCarte();compareCarte(ds,avant?prevDs:null);sourcesCarte(src,stot);courbe(ds,vals,m);lists();reseauxCarte(src);quandCarte(ds);liensCarte();entete();observer();
-}
-/* les deux vitrines côte à côte, quel que soit le filtre */
-function compareCarte(ds,prevDs){const c=$('#compare');c.hidden=false;c.replaceChildren(h('h2','','Les deux vitrines côte à côte'),h('p','sous-t',range+' derniers jours'));
- const jours=debut(ds),A=['auto','cm'].map(s=>{const m=perDay(s),v=sum(ds.map(d=>m[d]||0)),p=prevDs?sum(prevDs.map(d=>m[d]||0)):0,k=contacts(s,ds).n,b=sources(s).find(x=>x.fam!=='direct'),top=jours.reduce((a,d)=>(m[d]||0)>(m[a]||0)?d:a,jours[0]);return{s,v,p,k,b,top,mt:m[top]||0}});
- const t=h('table','cmp'),tr=(l,f,best)=>{const r=h('tr');const th=h('th','',l);th.scope='row';r.appendChild(th);const n=best&&A.map(best);A.forEach((x,i)=>{const td=h('td',n&&n[i]>n[1-i]?'mieux':'',f(x));if(n&&n[i]>n[1-i])td.appendChild(h('span','vh',' (meilleur)'));r.appendChild(td)});return r};
- const hd=h('tr');hd.appendChild(h('td'));A.forEach(x=>{const th=h('th');th.scope='col';th.appendChild(h('i','s-'+x.s));th.appendChild(document.createTextNode(COUL[x.s]));hd.appendChild(th)});const th=h('thead');th.appendChild(hd);t.appendChild(th);
- const tb=h('tbody');tb.appendChild(tr('Visites',x=>fr(x.v),x=>x.v));
- if(prevDs&&A.some(x=>x.p))tb.appendChild(tr('Évolution',x=>{if(!x.p)return '–';const d=Math.round((x.v-x.p)/x.p*100);return (d>0?'+':d<0?'−':'')+Math.abs(d)+' %'}));
- tb.appendChild(tr('Visites par jour',x=>frd(x.v/jours.length,1)));
- tb.appendChild(tr('Contacts',x=>fr(x.k),x=>x.k));
- tb.appendChild(tr('Contacts pour 100 visites',x=>x.v?frd(x.k/x.v*100,1):'–',x=>x.v?x.k/x.v:0));
- const ap=x=>appli(x.s,ds);tb.appendChild(tr('Vers l’application',x=>fr(ap(x).n),x=>ap(x).n));
- if(passages('auto',ds)||passages('cm',ds))tb.appendChild(tr('Vers l’autre vitrine',x=>fr(passages(x.s,ds))));
- tb.appendChild(tr('Première source',x=>x.b?x.b.nom:'–'));
- tb.appendChild(tr('Meilleur jour',x=>x.mt?new Date(x.top+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'})+' ('+fr(x.mt)+')':'–'));
- t.appendChild(tb);c.appendChild(t);const np=passages('auto',ds)+passages('cm',ds);if(np)c.appendChild(h('p','note',fr(np)+' passage'+(np>1?'s':'')+' d’une vitrine à l’autre : ces visiteurs comptent dans les deux colonnes, mais une seule fois dans « Tout ».'))}
-/* chiffres jour par jour, avec export pour tableur ; O = ordinateur, M = mobile dans le nom du fichier */
-function tableJours(ds){const c=$('#jours');const ouvert=!!c.querySelector('details[open]');c.replaceChildren();const a=perDay('auto'),m=perDay('cm'),L=[...ds].reverse().map(d=>({d,a:a[d]||0,m:m[d]||0,k:contacts('all',[d]).n,p:d<DEB_APPLI?null:appli('all',[d]).n}));
- const dt=h('details');dt.open=ouvert;dt.appendChild(h('summary','','Voir les chiffres jour par jour'));const z=h('div','defile');z.tabIndex=0;z.setAttribute('role','region');z.setAttribute('aria-label','Chiffres jour par jour');const t=h('table','cmp jours'),hd=h('tr');
- ['Jour','Auto-Manag','Coach-Mass','Contacts','Vers appli'].forEach(x=>{const e=h('th','',x);e.scope='col';hd.appendChild(e)});const th=h('thead');th.appendChild(hd);t.appendChild(th);const tb=h('tbody');
- L.forEach(x=>{const r=h('tr');const j=h('th','',new Date(x.d+'T00:00:00Z').toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'UTC'}));j.scope='row';r.appendChild(j);[x.a,x.m,x.k,x.p].forEach(v=>r.appendChild(h('td',v?'':'zero',v==null?'–':fr(v))));tb.appendChild(r)});t.appendChild(tb);z.appendChild(t);dt.appendChild(z);
- const b=h('button','copie','Télécharger pour Excel (CSV)');b.type='button';b.onclick=()=>{const txt='\ufeffJour;Auto-Manag;Coach-Mass;Contacts;Vers application\r\n'+L.map(x=>[x.d,x.a,x.m,x.k,x.p==null?'':x.p].join(';')).join('\r\n')+'\r\n',u=URL.createObjectURL(new Blob([txt],{type:'text/csv'})),l=document.createElement('a');l.href=u;l.download='kves-statistiques-'+iso(new Date())+(matchMedia('(pointer: coarse)').matches?'-M':'-O')+'.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)};dt.appendChild(b);c.appendChild(dt)}
-/* compteurs qui défilent jusqu'à la nouvelle valeur */
-const CALME=matchMedia('(prefers-reduced-motion: reduce)').matches,AVANT={};
-const frd=(v,dec)=>Number(v||0).toLocaleString('fr-FR',{minimumFractionDigits:dec,maximumFractionDigits:dec});
-function spark(vals){const n=vals.length,mx=Math.max(1,...vals),pts=vals.map((v,i)=>[n>1?i/(n-1)*100:50,30-v/mx*26]),d='M'+pts.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join(' L'),s=el('svg',{class:'spark',viewBox:'0 0 100 32',preserveAspectRatio:'none','aria-hidden':'true'});
- s.appendChild(el('path',{class:'a',d:d+' L100 32 L0 32 Z'}));s.appendChild(el('path',{class:'l',d}));return s}
-function compte(n,v,cle,suf='',dec=0){const de=AVANT[cle]||0;AVANT[cle]=v;if(CALME||de===v){n.textContent=frd(v,dec)+suf;return}
- const t0=performance.now(),dur=700;const pas=t=>{const x=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-x,3);n.textContent=frd(de+(v-de)*e,dec)+suf;if(x<1)requestAnimationFrame(pas)};requestAnimationFrame(pas)}
-/* en-tête : visites du jour, fraîcheur des données */
-function ilya(t){const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000));if(m<1)return 'à l’instant';if(m<60)return 'il y a '+m+' min';const hh=Math.floor(m/60);if(hh<24)return 'il y a '+hh+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'');return 'le '+new Date(t).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Africa/Casablanca'})}
-function entete(){$('#direct').hidden=false;$('#actu').hidden=false;const vieux=Date.now()-new Date(D.updated)>432e5;$('#direct').classList.toggle('vieux',vieux);$('#maj').textContent=(vieux?'Chiffres anciens : ':'Chiffres mis à jour ')+ilya(D.updated);
- $('#direct').title='Dernière mise à jour des chiffres : '+new Date(D.updated).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Africa/Casablanca'})+'. GitHub les actualise plusieurs fois par jour ; la page les reprend toute seule.'}
-function sourcesCarte(src,stot){const c=$('#sources');c.replaceChildren();
- c.appendChild(h('h2','','D’où viennent tes visiteurs ?'));
- c.appendChild(h('p','sous-t',(refsPeriode?range+' derniers jours':'90 derniers jours (la période choisie s’appliquera après la prochaine mise à jour automatique)')+' · '+(SITES.find(s=>s[0]===site)[1])));
- if(!stot){c.appendChild(h('p','empty','Pas encore de visites sur cette période.'));return}
- // barre empilée par famille
- const fam=FAM.map(([f,l])=>({f,l,n:sum(src.filter(x=>x.fam===f).map(x=>x.count))})).filter(x=>x.n);
- const st=h('div','pile');st.setAttribute('role','img');st.setAttribute('aria-label',fam.map(x=>x.l+' '+pct(x.n,stot)+' %').join(', '));
- fam.forEach(x=>{const i=h('i');i.style.flexGrow=x.n;i.className='f-'+x.f;i.title=x.l+' : '+fr(x.n);st.appendChild(i)});c.appendChild(st);
- const lg=h('div','fams');fam.forEach(x=>{const s=h('span','fam');const d=h('i','f-'+x.f);s.appendChild(d);s.appendChild(h('b','',pct(x.n,stot)+' %'));s.appendChild(document.createTextNode(' '+x.l));lg.appendChild(s)});c.appendChild(lg);
- // classement détaillé
- const mx=Math.max(...src.map(x=>x.count)),lst=h('ol','classement');
- src.slice(0,8).forEach(x=>{const li=h('li','row');const t=h('span','nom');t.appendChild(h('i','pt f-'+x.fam));t.appendChild(document.createTextNode(x.nom));li.appendChild(t);const nn=h('span','n',fr(x.count));nn.appendChild(h('small','',pct(x.count,stot)+' %'));li.appendChild(nn);li.appendChild(barre(x.count,mx,'f-'+x.fam));lst.appendChild(li)});
- c.appendChild(lst);
- if(src.some(x=>x.fam==='direct'))c.appendChild(h('p','note','Accès direct : lien partagé sans lien court, adresse tapée ou favori.'))}
-/* premier jour compté : les jours vides d'avant n'apprennent rien (7 jours affichés au minimum) */
-function debut(ds){const m=perDay('all'),i=ds.findIndex(d=>m[d]);return i<0?ds:ds.slice(Math.max(0,Math.min(i,ds.length-7)))}
-function courbe(ds,vals){ds=debut(ds);vals=vals.slice(-ds.length);tableJours(ds);const W=Math.max(300,Math.min(960,Math.round($('#chart').clientWidth||900))),H=W<600?200:240,P={l:36,r:8,t:10,b:26},mx=Math.max(4,...vals),bw=(W-P.l-P.r)/ds.length,svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Visites par jour'});
- for(let i=0;i<=4;i++){const y=P.t+(H-P.t-P.b)*i/4;svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'gl'}));svg.appendChild(el('text',{x:P.l-6,y:y+4,'text-anchor':'end',class:'ax'},fr(Math.round(mx*(4-i)/4))))}
- const parts=site==='all'?[['auto',net('auto')],['cm',net('cm')]]:[[site,perDay(site)]];
- ds.forEach((d,i)=>{let base=H-P.b;const lb=Math.min(36,bw*0.7),x=P.l+i*bw+(bw-lb)/2,jour=new Date(d+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'long',timeZone:'UTC'});
-  parts.forEach(([k,pm])=>{const v=pm[d]||0;if(!v)return;const hh=(H-P.t-P.b)*v/mx;base-=hh;const r=el('rect',{x,y:base,width:Math.max(1,lb),height:Math.max(1,hh),rx:Math.min(3,bw*0.2),class:'bar s-'+k,'data-i':i});r.style.animationDelay=Math.round(i*Math.min(18,500/ds.length))+'ms';svg.appendChild(r)})});
- ds.forEach((d,i)=>{const c=el('rect',{x:P.l+i*bw,y:P.t,width:bw,height:H-P.t-P.b,class:'col','data-i':i});svg.insertBefore(c,svg.firstChild)});
- if(ds.length>=14){const m=perDay(site),moy=ds.map(d=>{let t=0;for(let k=0;k<7;k++){const q=new Date(d+'T00:00:00Z');q.setUTCDate(q.getUTCDate()-k);t+=m[iso(q)]||0}return t/7}),pts=moy.map((v,i)=>i<6?null:[P.l+i*bw+bw/2,H-P.b-(H-P.t-P.b)*v/mx]).filter(Boolean);svg.appendChild(el('path',{class:'moy',pathLength:1,d:'M'+pts.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' L')}))}
- interactif(svg,ds,parts);
- const step=Math.ceil(ds.length/(W<600?4:7));ds.forEach((d,i)=>{if(i%step===0&&ds.length-1-i>=step*0.8||i===ds.length-1)svg.appendChild(el('text',{x:i===ds.length-1?W-P.r:P.l+i*bw+bw/2,y:H-8,'text-anchor':i===ds.length-1?'end':'middle',class:'ax'},new Date(d+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'})))});
- const vieux=$('#chart svg');vieux?vieux.replaceWith(svg):$('#chart').prepend(svg);$('#bulle').hidden=true;
- const lg=$('#legende');lg.replaceChildren();parts.forEach(([k,pm])=>{const s=h('span','lg');s.appendChild(h('i','s-'+k));s.appendChild(document.createTextNode(COUL[k]+' '));s.appendChild(h('b','',fr(sum(ds.map(d=>pm[d]||0)))));lg.appendChild(s)});if(ds.length>=14){const s=h('span','lg');s.appendChild(h('i','l-moy'));s.appendChild(document.createTextNode('Moyenne 7 jours'));lg.appendChild(s)}}
-function interactif(svg,ds,parts){const b=$('#bulle'),box=$('#chart');let cur=-1;
- const montre=i=>{if(i===cur)return;cur=i;svg.querySelectorAll('.col.on').forEach(x=>x.classList.remove('on'));svg.querySelectorAll('.bar').forEach(x=>x.classList.toggle('flou',+x.dataset.i!==i));
-  const col=svg.querySelector('.col[data-i="'+i+'"]');col.classList.add('on');const d=ds[i];b.replaceChildren(h('b','',new Date(d+'T00:00:00Z').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})));
-  let t=0;parts.forEach(([k,pm])=>{const v=pm[d]||0;t+=v;const s=h('span');s.appendChild(h('i','s-'+k));s.appendChild(document.createTextNode(COUL[k]+' : '+fr(v)));b.appendChild(s)});if(parts.length>1)b.appendChild(h('span','','Total : '+fr(t)));
-  if(!t)b.appendChild(h('span','','Aucune visite'));b.hidden=false;const r=col.getBoundingClientRect(),o=box.getBoundingClientRect(),w=b.offsetWidth,x=Math.min(Math.max(r.left-o.left+r.width/2,w/2),o.width-w/2);b.style.left=x+'px'};
- const cache=()=>{cur=-1;b.hidden=true;svg.querySelectorAll('.col.on').forEach(x=>x.classList.remove('on'));svg.querySelectorAll('.bar.flou').forEach(x=>x.classList.remove('flou'))};
- const sur=e=>{const t=e.target.closest('[data-i]');if(t)montre(+t.dataset.i)};
- svg.addEventListener('pointermove',sur);svg.addEventListener('pointerdown',sur);svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')cache()});
- CACHER=cache}
-let CACHER=()=>{};document.addEventListener('pointerdown',e=>{if(!e.target.closest('#chart'))CACHER()},{passive:true});
-const LISTS=[['locations','Pays'],['sizes','Appareils']];
-const SZ={phone:'Téléphone',largephone:'Téléphone',tablet:'Tablette',desktop:'Ordinateur',desktophd:'Grand écran',unknown:'Inconnu'};
-let RG=null;try{RG=new Intl.DisplayNames(['fr'],{type:'region'})}catch(e){}
-function lab(k,x){if(k==='sizes')return SZ[x.id]||x.name||x.id||'Inconnu';
- if(k==='locations'){let r=null;try{r=RG&&x.id&&RG.of(String(x.id).toUpperCase())}catch(e){}return r&&r!==String(x.id).toUpperCase()?r:(x.name||'Inconnu')}
- return x.name||'Inconnu'}
-function siteList(key){const m=new Map();(D.hits||[]).forEach(x=>{if(x.event||!match(x.path||'',site))return;((x.lists||{})[key]||[]).forEach(r=>{const k=key==='sizes'?lab(key,r):(r.id||r.name),e=m.get(k)||{id:key==='sizes'?k:r.id,name:r.name,count:0};e.count+=r.count;m.set(k,e)})});return [...m.values()].sort((a,b)=>b.count-a.count)}
-function lists(){const g=$('#lists');g.replaceChildren();const c=h('section','card');c.appendChild(h('h2','','Pays et appareils'));c.appendChild(h('p','sous-t','90 derniers jours'));
- const cols=h('div','deux');LISTS.forEach(([key,title])=>{const a=siteList(key).filter(x=>x.count>0),tt=sum(a.map(x=>x.count)),b=h('div');b.appendChild(h('h3','',title));
-  if(!a.length)b.appendChild(h('p','empty','Pas encore de données.'));else{const mx=a[0].count;a.slice(0,3).forEach(x=>{const r=h('div','row');r.appendChild(h('span','',key==='sizes'?x.id:lab(key,x)));r.appendChild(h('span','n',pct(x.count,tt)+' %'));r.appendChild(barre(x.count,mx,key==='sizes'?'vert':'bleu'));b.appendChild(r)})}
-  cols.appendChild(b)});c.appendChild(cols);g.appendChild(c)}
-/* où publier en priorité : tous les réseaux, même ceux qui n'ont encore rien donné */
-function reseauxCarte(src){const c=$('#reseaux');c.replaceChildren();c.appendChild(h('h2','','Où publier en priorité ?'));
- c.appendChild(h('p','sous-t','Visites et contacts venus de chaque réseau · '+(refsPeriode?range+' derniers jours':'90 derniers jours')));
- const cr=contactsReseaux(),l=RS.map(([cle,nom])=>({nom,n:(src.find(x=>x.cle===cle)||{}).count||0,c:cr[cle]||0})).sort((a,b)=>b.c-a.c||b.n-a.n),mx=Math.max(1,...l.map(x=>x.n)),tt=sum(l.map(x=>x.n));
- const ol=h('ol','classement podium');l.filter(x=>x.n).forEach((x,i)=>{const li=h('li','row'+(x.n?'':' nul'));const t=h('span','nom');t.appendChild(h('span','rang',String(i+1)));t.appendChild(document.createTextNode(x.nom));li.appendChild(t);
-  const nn=h('span','n',fr(x.n)+' visite'+(x.n>1?'s':''));nn.appendChild(h('small','',x.c?'· '+fr(x.c)+' contact'+(x.c>1?'s':'')+' ('+pct(x.c,x.n)+' %)':'· 0 contact'));li.appendChild(nn);li.appendChild(barre(x.n,mx,i===0?'vert':'bleu'));ol.appendChild(li)});c.appendChild(ol);
- const a=l.filter(x=>x.n),z0=l.filter(x=>!x.n).map(x=>x.nom),z=z0.length>4?[...z0.slice(0,3),(z0.length-3)+' autres canaux']:z0;
- const ac=a.filter(x=>x.c);c.appendChild(h('p','note',ac.length?('C’est '+ac[0].nom+' qui t’amène le plus de contacts : publie d’abord là'+(a[0]!==ac[0]?', puis sur '+a[0].nom+' pour les visites':'')+'.'+(z.length?' Pas encore de visite via '+z.join(', ')+'.':'')):a.length?('Publie d’abord sur '+a[0].nom+(a[1]?', puis '+a[1].nom:'')+'.'+(z.length?' Pas encore de visite via '+z.join(', ')+' : utilise leurs liens courts.':'')):'Pas encore de visite venue des réseaux : partage tes liens courts (en bas de page).'))}
-/* contacts (clics WhatsApp / Appeler) par réseau d'origine */
-function contactsReseaux(){const m={};(D.hits||[]).forEach(x=>{if(!x.event||!match(x.path||'',site)||!typeContact(x.path))return;(x['refs'+range]||[]).forEach(r=>{const n=(r.name||'').trim().toLowerCase();if(TEST(n))return;const k=reseau(n);if(k)m[k]=(m[k]||0)+r.count})});return m}
-/* objectif du mois (fichier objectifs.json du dépôt), pour les deux vitrines */
-/* objectifs modifiables : enregistrés sur l'appareil, et dans objectifs.json (tous les appareils + bilan e-mail) si une clé GitHub est enregistrée */
-const OBJ_LOC='kves-objectifs',GH_KEY='kves-gh',GH_API='https://api.github.com/repos/DarkAngelDaoud/KVES-Auto-Manag-Vitrine/contents/objectifs.json';
-try{const l=JSON.parse(localStorage.getItem(OBJ_LOC)||'null');if(l&&l.visites_par_mois!=null)OBJ=l}catch(e){}
-let EDIT=false;
-const b64u=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t)));
-async function enregistrerPartout(o,cle){const hd={Authorization:'Bearer '+cle,Accept:'application/vnd.github+json'};
- const r=await fetch(GH_API+'?ref=main',{headers:hd});if(!r.ok)throw new Error(r.status===401||r.status===403?'clé GitHub refusée':'GitHub '+r.status);const sha=(await r.json()).sha;
- const p=await fetch(GH_API,{method:'PUT',headers:{...hd,'Content-Type':'application/json'},body:JSON.stringify({message:'Objectifs du mois modifiés depuis le tableau',sha,branch:'main',content:b64u(JSON.stringify(o,null,2)+'\n')})});
- if(!p.ok)throw new Error(p.status===401||p.status===403?'clé GitHub refusée':'GitHub '+p.status)}
-function objectifForm(c){const f=h('form','obj-form');f.noValidate=true;const cle=(()=>{try{return (()=>{try{localStorage.removeItem(GH_KEY);return sessionStorage.getItem(GH_KEY)}catch(e){return ''}})()||''}catch(e){return ''}})();
- const champ=(lbl,val)=>{const l=h('label','',lbl);const i=document.createElement('input');i.type='number';i.min='0';i.step='1';i.inputMode='numeric';i.value=val||'';l.appendChild(i);f.appendChild(l);return i};
- const iv=champ('Visites par mois',OBJ&&OBJ.visites_par_mois),ic=champ('Contacts par mois',OBJ&&OBJ.contacts_par_mois);
- const d=h('details','partout');d.appendChild(h('summary','',cle?'Enregistré aussi pour tous tes appareils et le bilan e-mail ✓':'Appliquer aussi sur tous tes appareils et dans le bilan e-mail'));
- const lk=h('label','','Clé GitHub (à coller une seule fois)');const ik=document.createElement('input');ik.type='password';ik.autocomplete='off';ik.placeholder=cle?'déjà enregistrée sur cet appareil':'github_pat_…';lk.appendChild(ik);d.appendChild(lk);
- d.appendChild(h('p','note','Crée-la sur github.com > Settings > Developer settings > Fine-grained tokens : dépôt KVES-Auto-Manag-Vitrine seulement, permission « Contents : Read and write ». Elle reste sur cet appareil.'));
- if(cle){const ou=h('button','lien','Oublier la clé sur cet appareil');ou.type='button';ou.onclick=()=>{try{sessionStorage.removeItem(GH_KEY);localStorage.removeItem(GH_KEY)}catch(e){}objectifCarte()};d.appendChild(ou)}f.appendChild(d);
- const bas=h('div','obj-act');const ok=h('button','prim','Enregistrer');ok.type='submit';const an=h('button','sec','Annuler');an.type='button';an.onclick=()=>{EDIT=false;objectifCarte()};bas.appendChild(ok);bas.appendChild(an);const msg=h('span','note');msg.setAttribute('role','status');bas.appendChild(msg);f.appendChild(bas);
- f.addEventListener('submit',async ev=>{ev.preventDefault();const v=Math.max(0,parseInt(iv.value,10)||0),cc=Math.max(0,parseInt(ic.value,10)||0);if(!v&&!cc){msg.textContent='Indique au moins un objectif.';return}
-  const o={visites_par_mois:v,contacts_par_mois:cc};const k=ik.value.trim()||cle;OBJ=o;try{localStorage.setItem(OBJ_LOC,JSON.stringify(o))}catch(e){}
-  if(!k){EDIT=false;objectifCarte();$('#objectif .etat-obj').textContent='Enregistré sur cet appareil.';return}
-  ok.disabled=true;msg.textContent='Enregistrement…';try{await enregistrerPartout(o,k);try{if(ik.value.trim())sessionStorage.setItem(GH_KEY,k);localStorage.removeItem(OBJ_LOC)}catch(e){}EDIT=false;objectifCarte();$('#objectif .etat-obj').textContent='Enregistré partout ✓ (tableau et bilan e-mail)'}
-  catch(e){ok.disabled=false;msg.textContent='Enregistré sur cet appareil seulement : '+e.message+'.'}});
- c.appendChild(f);iv.focus()}
-function objectifCarte(){const c=$('#objectif');c.replaceChildren();c.hidden=false;
- const mod=h('button','modif',EDIT?'':'Modifier');mod.type='button';mod.hidden=EDIT;mod.onclick=()=>{EDIT=true;objectifCarte()};
- if(EDIT||!OBJ||!(OBJ.visites_par_mois||OBJ.contacts_par_mois)){const t=h('div','tete');t.appendChild(h('h2','','Objectif du mois'));c.appendChild(t);if(EDIT)objectifForm(c);else{const b=h('button','prim','Fixer un objectif');b.type='button';b.onclick=()=>{EDIT=true;objectifCarte()};c.appendChild(b)}return}
- const now=new Date(),mois=iso(now).slice(0,7),jours=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,0)).getUTCDate(),jr=now.getUTCDate();
- const pm=perDay('all');let vis=0;for(const d in pm)if(d.startsWith(mois))vis+=pm[d];let con=0;(D.hits||[]).forEach(x=>{if(x.event&&typeContact(x.path))(x.stats||[]).forEach(d=>{if(String(d.day).startsWith(mois))con+=d.daily||0})});
- const t=h('div','tete');t.appendChild(h('h2','','Objectif de '+now.toLocaleDateString('fr-FR',{month:'long',timeZone:'UTC'})));const dr=h('div','droite');dr.appendChild(h('span','sous-t','les deux vitrines · jour '+jr+' sur '+jours));dr.appendChild(mod);t.appendChild(dr);c.appendChild(t);
- const g=h('div','obj');[[vis,OBJ.visites_par_mois,'visites'],[con,OBJ.contacts_par_mois,'contacts']].forEach(([v,o,l])=>{if(!o)return;const b=h('div','ob'),p=Math.min(100,v/o*100),proj=Math.round(v/jr*jours);
-  const l1=h('div','ol');l1.appendChild(h('b','',fr(v)+' / '+fr(o)+' '+l));l1.appendChild(h('span',v>=o?'evo up':proj>=o?'evo up':'evo',v>=o?'atteint ✓':Math.round(p)+' %'));b.appendChild(l1);
-  const s=h('span','jauge');s.setAttribute('aria-hidden','true');if(v){const f=h('i',v>=o||proj>=o?'ok':'fg');f.style.width=Math.max(2,p)+'%';s.appendChild(f)}const rp=h('i','rep');rp.style.left=jr/jours*100+'%';s.appendChild(rp);b.appendChild(s);
-  b.appendChild(h('small','',v>=o?'Bravo, objectif atteint.':'Au rythme actuel : environ '+fr(proj)+' '+l+' à la fin du mois'+(proj>=o?' : objectif en vue.':'.')));g.appendChild(b)});c.appendChild(g);c.appendChild(h('p','note etat-obj',''))}
-/* quand viennent les visiteurs : jour de la semaine et heure */
-const JOURS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'],JOURS_L=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
-function quandCarte(ds){const c=$('#quand');c.replaceChildren();c.appendChild(h('h2','','Quand viennent tes visiteurs ?'));c.appendChild(h('p','sous-t',range+' derniers jours'));
- const set=new Set(ds),j=Array(7).fill(0),hr=Array(24).fill(0);let avecH=false;
- (D.hits||[]).forEach(x=>{const g=!x.event&&match(x.path||'',site)?1:x.event&&site==='all'&&versSite(x.path)?-1:0;if(!g)return;(x.stats||[]).forEach(d=>{if(!set.has(d.day))return;const w=(new Date(d.day+'T00:00:00Z').getUTCDay()+6)%7;j[w]+=g*(d.daily||0);if(Array.isArray(d.hourly)){avecH=true;d.hourly.forEach((v,i)=>{if(i<24)hr[i]+=g*(v||0)})}})});for(const t of [j,hr])t.forEach((v,i)=>{t[i]=Math.max(0,v)});
- if(!sum(j)){c.appendChild(h('p','empty','Pas encore de visites sur cette période.'));return}
- const bj=j.indexOf(Math.max(...j)),bh=hr.indexOf(Math.max(...hr));
- c.appendChild(h('p','moment',avecH&&sum(hr)?'Meilleur moment : le '+JOURS_L[bj]+', vers '+bh+' h':'Meilleur jour : le '+JOURS_L[bj]));
- c.appendChild(h('h3','mini-t','Par jour de la semaine'));c.appendChild(mini(j,JOURS,bj));
- c.appendChild(h('h3','mini-t','Par heure'));if(avecH)c.appendChild(mini(hr,hr.map((_,i)=>i%6===0?i+' h':''),bh));else c.appendChild(h('p','empty','Les heures s’afficheront après la prochaine mise à jour automatique.'))}
-function mini(v,lab,best){const n=v.length,W=300,H=74,mx=Math.max(1,...v),bw=W/n,s=el('svg',{class:'mini',viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':lab.map((l,i)=>(l||i+' h')+' : '+v[i]).join(', ')});
- v.forEach((x,i)=>{const hh=Math.max(x?3:1.5,(H-18)*x/mx),r=el('rect',{x:i*bw+bw*.14,y:H-16-hh,width:bw*.72,height:hh,rx:Math.min(3,bw*.2),class:'bar '+(i===best&&x?'top':x?'':'vide')});r.style.animationDelay=(i*20)+'ms';r.appendChild(el('title',{},(lab[i]||i+' h')+' : '+fr(x)));s.appendChild(r);
-  if(lab[i])s.appendChild(el('text',{x:n>7?i*bw:i*bw+bw/2,y:H-3,'text-anchor':n>7?'start':'middle',class:'ax'},lab[i]))});return s}
-function liensCarte(){const c=$('#liens');c.replaceChildren();const sm=h('summary','','Tes liens à partager');c.appendChild(sm);
- const vs=site==='all'?['auto','cm']:[site];vs.forEach(v=>{if(vs.length>1)c.appendChild(h('h3','',COUL[v]));const l=h('div','liens');
-  RS.filter(r=>r[2]).forEach(([,nom,court,col])=>{const u=URL_V[v]+court,r=h('div','lien-l');const d=h('i','pt');d.style.background=col;r.appendChild(d);r.appendChild(h('span','ln',nom));r.appendChild(h('code','',u.replace('https://','')));
-   const b=h('button','copie','Copier');b.type='button';b.onclick=async()=>{try{await navigator.clipboard.writeText(u);b.textContent='Copié ✓'}catch(e){b.textContent='Échec'}setTimeout(()=>{b.textContent='Copier'},1800)};r.appendChild(b);l.appendChild(r)});c.appendChild(l)})}
-/* ---------- À retenir : quelques phrases utiles, prudentes quand il y a peu de visites ---------- */
-const VU='kves-tdb-vu';let BASE=null;try{BASE=JSON.parse(localStorage.getItem(VU)||'null')}catch(e){}
-const totalContacts=d=>contacts('all',[d]).n;
-/* nouveautés depuis la dernière ouverture du tableau sur cet appareil */
-function depuis(){if(!BASE||!BASE.jour||!BASE.at)return null;const m=perDay('all'),J=Object.keys(m).filter(d=>d>=BASE.jour);const v=sum(J.map(d=>m[d]))-(BASE.v||0);const jc=new Set(J);(D.hits||[]).forEach(x=>(x.stats||[]).forEach(d=>{if(d.day>=BASE.jour)jc.add(d.day)}));const c=sum([...jc].map(totalContacts))-(BASE.c||0);return{v:Math.max(0,v),c:Math.max(0,c),at:BASE.at}}
-function noterVu(){const d=iso(new Date(D.updated)),m=perDay('all');try{localStorage.setItem(VU,JSON.stringify({at:D.updated,jour:d,v:m[d]||0,c:totalContacts(d)}))}catch(e){}}
-const PEU=30;
-function retenirCarte({ds,tot,prev,avant,src,ct,ap}){const c=$('#retenir');c.hidden=false;c.replaceChildren(h('h2','','À retenir'));
- const L=[],pl=(n,m)=>fr(n)+' '+m+(n>1?'s':''),dp=depuis();
- c.appendChild(h('p','sous-t',(dp&&(dp.v||dp.c)?'Depuis ta dernière ouverture : +'+pl(dp.v,'visite')+(dp.c?' et +'+pl(dp.c,'contact'):'')+' · ':'')+range+' derniers jours · '+SITES.find(x=>x[0]===site)[1]));
- if(!tot){c.appendChild(h('p','empty','Pas encore de visite sur cette période : partage un de tes liens, plus bas.'));return}
- if(tot<PEU)L.push(['info','Encore peu de visites','Avec '+pl(tot,'visite')+', ces chiffres donnent une idée, pas une certitude.']);
- if(avant&&prev){const d=Math.round((tot-prev)/prev*100);L.push(Math.abs(d)<10?['info','Visites stables',fr(tot)+' contre '+fr(prev)+' sur les '+range+' jours d’avant.']:d>0?['bon','Tes visites progressent',fr(tot)+' contre '+fr(prev)+' sur les '+range+' jours d’avant (+'+d+' %).']:['alerte','Tes visites baissent',fr(tot)+' contre '+fr(prev)+' sur les '+range+' jours d’avant (−'+Math.abs(d)+' %).'])}
- const cr=contactsReseaux(),R=RS.map(([k,nom])=>({nom,n:(src.find(x=>x.cle===k)||{}).count||0,c:cr[k]||0})).filter(x=>x.n||x.c),mc=[...R].sort((a,b)=>b.c-a.c||b.n-a.n)[0],mv=[...R].sort((a,b)=>b.n-a.n)[0];
- if(mc&&mc.c)L.push(['bon',mc.nom+' t’apporte le plus de contacts',pl(mc.c,'contact')+' pour '+pl(mc.n,'visite')+'. Continue à y publier'+(mv.nom!==mc.nom?' ; '+mv.nom+' amène plus de visites, mais moins de contacts':'')+'.']);
- else if(mv)L.push(['info',mv.nom+' t’amène le plus de visites',pl(mv.n,'visite')+', sans contact pour l’instant : termine tes publications par une invitation à t’écrire.']);
- const di=src.find(x=>x.fam==='direct'),st=sum(src.map(x=>x.count));if(di&&st>=PEU&&di.count/st>.4)L.push(['alerte','Beaucoup de visites sans provenance',pct(di.count,st)+' % en accès direct : utilise un lien différent par canal pour savoir d’où elles viennent.']);
- if(tot>=PEU&&ap.taux!=null&&ap.taux<20)L.push(['alerte','Peu de visiteurs ouvrent l’application',frd(ap.taux,0)+' % seulement : montre le bouton « Ouvrir l’application » dans tes vidéos.']);
- if(OBJ&&OBJ.visites_par_mois){const now=new Date(),mo=iso(now).slice(0,7),m=perDay('all'),v=sum(Object.keys(m).filter(d=>d.startsWith(mo)).map(d=>m[d])),jr=now.getUTCDate(),n=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,0)).getUTCDate(),reste=OBJ.visites_par_mois-v;if(reste>0)L.push(['info','Il manque '+pl(reste,'visite')+' pour l’objectif du mois','Soit environ '+fr(Math.ceil(reste/(n-jr+1)))+' par jour jusqu’à la fin du mois, les deux vitrines ensemble.'])}
- const ul=h('ul','retenir');L.slice(0,4).forEach(([ton,t,d],i)=>{const li=h('li',ton);li.style.animationDelay=(i*90)+'ms';const ic=h('span','ic',ton==='bon'?'✓':ton==='alerte'?'!':'i');ic.setAttribute('aria-hidden','true');li.appendChild(ic);const z=h('div');z.appendChild(h('b','',t));z.appendChild(h('span','',d));li.appendChild(z);ul.appendChild(li)});c.appendChild(ul)}
-/* ---------- Parcours : sur 100 visites, combien vont plus loin ---------- */
-function parcoursCarte(tot,ct,ap){const c=$('#parcours');c.hidden=false;c.replaceChildren(h('h2','','Que font tes visiteurs ?'),h('p','sous-t','Sur 100 visites · '+range+' derniers jours'));
- if(!tot){c.appendChild(h('p','empty','Pas encore de visite sur cette période.'));return}
- const tc=Math.min(100,ct.n/tot*100),E=[['Regardent la vitrine',100,fr(tot)+' visites','bleu'],['Ouvrent l’application',ap.taux==null?null:Math.min(100,ap.taux),fr(ap.n)+' clic'+(ap.n>1?'s':''),'vert'],['Te contactent',tc,fr(ct.n)+' contact'+(ct.n>1?'s':''),'vert']];
- const ol=h('ol','entonnoir');E.forEach(([nom,v,d,coul],i)=>{const li=h('li');const t=h('div','et');t.appendChild(h('span','',nom));const n=h('b');if(v==null)n.textContent='–';else compte(n,v,'par'+i,'',v&&v<10?1:0);t.appendChild(n);li.appendChild(t);const b=barre(v||0,100,coul);const g=b.querySelector('i');if(g)g.style.animationDelay=(i*140)+'ms';li.appendChild(b);li.appendChild(h('small','',d));ol.appendChild(li)});c.appendChild(ol);
- if(tot<PEU)c.appendChild(h('p','note','Moins de '+PEU+' visites : ces taux peuvent encore beaucoup bouger.'))}
-/* ---------- Vidéos et publications : un lien par vidéo (?ref=tiktok-nom-de-la-video) ---------- */
-const GEN=new Set(['bio','profil','page','pro']),nomVideo=n=>{const e=ETIQ.exec(n);if(e&&e[2]&&!GEN.has(e[2])&&e[1]!=='google-profil')return RS.find(x=>x[0]===e[1])[1]+' · '+e[2].replace(/-/g,' ');return /^video-/.test(n)?AUTRES[n]||'Vidéo '+n.slice(6).replace(/-/g,' '):null};
-function videos(){const m=new Map();(D.hits||[]).forEach(x=>{if(!match(x.path||'',site)&&!(site==='all'))return;const k=!x.event?'v':typeContact(x.path)?'c':/-appli$/i.test(x.path||'')?'a':site==='all'&&versSite(x.path)?'p':null;if(!k)return;(k==='v'?refsDe(x):x['refs'+range]||[]).forEach(r=>{const n=(r.name||'').trim().toLowerCase(),nom=!TEST(n)&&nomVideo(n);if(!nom)return;const e=m.get(n)||{nom,v:0,c:0,a:0,p:0};e[k]+=r.count;m.set(n,e)})});return [...m.values()].map(e=>({...e,v:Math.max(0,e.v-e.p)})).sort((a,b)=>b.c-a.c||b.a-a.a||b.v-a.v)}
-const slug=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
-let CREA={r:'tiktok',v:'auto',n:''};
-function videosCarte(){const c=$('#videos');c.hidden=false;if(c.contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName)){c.querySelector('.vliste').replaceWith(videosListe());return}
- c.replaceChildren(h('h2','','Quelles vidéos marchent le mieux ?'),h('p','sous-t','Un lien par vidéo · '+range+' derniers jours'),videosListe());
- const f=h('div','createur');f.appendChild(h('h3','mini-t','Créer le lien d’une vidéo'));const g=h('div','champs');
- const sel=(lbl,opts,val,on)=>{const l=h('label','',lbl),x=document.createElement('select');opts.forEach(([v,t])=>{const o=h('option','',t);o.value=v;x.appendChild(o)});x.value=val;x.addEventListener('change',()=>{on(x.value);maj()});l.appendChild(x);g.appendChild(l)};
- sel('Réseau',RS.filter(x=>!/whatsapp|google/.test(x[0])).map(x=>[x[0],x[1]]),CREA.r,v=>{CREA.r=v});sel('Vitrine',[['auto','Auto-Manag'],['cm','Coach-Mass']],CREA.v,v=>{CREA.v=v});
- const l=h('label','large','Nom de la vidéo'),i=document.createElement('input');i.type='text';i.maxLength=40;i.autocomplete='off';i.placeholder='facture en 20 secondes';i.value=CREA.n;i.addEventListener('input',()=>{CREA.n=i.value;maj()});l.appendChild(i);g.appendChild(l);f.appendChild(g);
- const r=h('div','resultat'),code=h('code'),b=h('button','copie','Copier');r.setAttribute('aria-live','polite');b.type='button';r.appendChild(code);r.appendChild(b);f.appendChild(r);let url='';
- const maj=()=>{const n=slug(CREA.n).slice(0,39-CREA.r.length).replace(/-+$/,'');url=n&&!GEN.has(n)?URL_V[CREA.v]+'?ref='+CREA.r+'-'+n:'';code.textContent=url?url.replace('https://',''):'Écris un nom pour voir le lien.';b.disabled=!url};
- b.onclick=async()=>{try{await navigator.clipboard.writeText(url);b.textContent='Copié ✓'}catch(e){b.textContent='Échec'}setTimeout(()=>{b.textContent='Copier'},1800)};maj();
- f.appendChild(h('p','note','Sur TikTok et Instagram, le lien n’est pas cliquable sous la vidéo : place dans ta bio celui de la vidéo du moment.'));c.appendChild(f)}
-function videosListe(){const z=h('div','vliste'),V=videos();if(!V.length){z.appendChild(h('p','empty','Aucune vidéo suivie pour l’instant. Crée un lien ci-dessous et utilise-le à la place du lien habituel.'));return z}
- const mx=Math.max(1,...V.map(x=>x.v)),ol=h('ol','classement podium');V.slice(0,8).forEach((x,i)=>{const li=h('li','row'),t=h('span','nom');t.appendChild(h('span','rang',String(i+1)));t.appendChild(document.createTextNode(x.nom));li.appendChild(t);const n=h('span','n',fr(x.v)+' visite'+(x.v>1?'s':''));n.appendChild(h('small','','· '+fr(x.a)+' vers l’appli · '+fr(x.c)+' contact'+(x.c>1?'s':'')));li.appendChild(n);li.appendChild(barre(x.v,mx,i===0?'vert':'bleu'));ol.appendChild(li)});z.appendChild(ol);return z}
-/* ---------- QR codes par support : PNG hors ligne (niveau M, sans logo sur les modules) ---------- */
-const QR_SUPPORTS=[['qr-affiche','Affiche'],['qr-carte','Carte de visite'],['qr-flyer','Flyer'],['qr-video','Vidéo']];
-let QR_SEL={v:'auto',s:'qr-affiche'};
-function qrCarte(){const c=$('#qrcodes');if(!c)return;if(typeof QR==='undefined'){c.hidden=true;return}
- c.hidden=false;if(c.contains(document.activeElement)&&/SELECT/.test(document.activeElement.tagName))return;
- c.replaceChildren(h('h2','','QR codes par support'),h('p','sous-t','Prêts à imprimer · hors ligne (niveau M, sans logo sur les modules)'));
- const gr=h('div','qr-grille'),gauche=h('div'),champs=h('div','champs qr-champs');
- const sel=(lbl,opts,val,on)=>{const l=h('label','',lbl),x=document.createElement('select');opts.forEach(([v,t])=>{const o=h('option','',t);o.value=v;x.appendChild(o)});x.value=val;x.addEventListener('change',()=>{on(x.value);maj()});l.appendChild(x);champs.appendChild(l)};
- sel('Vitrine',[['auto','Auto-Manag'],['cm','Coach-Mass']],QR_SEL.v,v=>{QR_SEL.v=v});
- sel('Support',QR_SUPPORTS,QR_SEL.s,v=>{QR_SEL.s=v});
- gauche.appendChild(champs);
- const r=h('div','resultat'),code=h('code');r.setAttribute('aria-live','polite');r.appendChild(code);gauche.appendChild(r);
- const act=h('div','qr-actions'),cp=h('button','copie','Copier le lien'),dl=h('a','copie','Télécharger PNG (1024 px)');cp.type='button';act.appendChild(cp);act.appendChild(dl);gauche.appendChild(act);
- const info=h('p','note');gauche.appendChild(info);
- const prev=h('div','qr-prev'),img=document.createElement('img'),cap=h('small','note');cap.hidden=true;prev.appendChild(img);prev.appendChild(cap);
- gr.appendChild(gauche);gr.appendChild(prev);c.appendChild(gr);
- let url='';
- const maj=()=>{const sObj=QR_SUPPORTS.find(x=>x[0]===QR_SEL.s)||QR_SUPPORTS[0],nomS=sObj[1];
-  url=URL_V[QR_SEL.v]+'?ref='+QR_SEL.s;code.textContent=url.replace('https://','');
-  const legende=COUL[QR_SEL.v]+' KVES · '+nomS,fichier='kves-qr-'+QR_SEL.v+'-'+QR_SEL.s+'.png';
-  try{const data=QR.dataUrl(url,1024,legende);img.src=data;img.alt='QR code '+legende;dl.href=data;dl.download=fichier;dl.hidden=false;cap.hidden=true;cap.textContent=''}
-  catch(e){img.removeAttribute('src');img.alt='';dl.hidden=true;cap.hidden=false;cap.textContent='Erreur de génération du QR code.'}
-  info.textContent=url.length+' caractères · les QR codes avec logo intégré dans les applications utilisent /q (58 caractères max).'};
- cp.onclick=async()=>{try{await navigator.clipboard.writeText(url);cp.textContent='Copié ✓'}catch(e){cp.textContent='Échec'}setTimeout(()=>{cp.textContent='Copier le lien'},1800)};
- maj()}
-/* les barres se dessinent quand la carte arrive à l'écran */
-let VUE=null;function observer(){if(CALME||!('IntersectionObserver' in window))return;document.documentElement.classList.add('anime');if(!VUE)VUE=new IntersectionObserver(L=>L.forEach(x=>{if(x.isIntersecting){x.target.classList.add('vu');VUE.unobserve(x.target)}}),{rootMargin:'0px 0px -40px 0px'});document.querySelectorAll('.card:not(.vu)').forEach(x=>VUE.observe(x))}
-draw();noterVu();
-/* actualisation automatique : nouvelles données toutes les 3 minutes (et au retour sur l'onglet) */
-let dernier=Date.now(),occupe=false;
-async function actualiser(){if(occupe)return;occupe=true;dernier=Date.now();const bt=$('#actu');bt.classList.add('tourne');
- try{const E=await brut();if(E&&E.ct&&E.ct!==CT&&PW){const d=await dechiffrer(E,PW);CT=E.ct;if(d&&d.updated){D=d;draw();$('#kpis').classList.add('neuf');setTimeout(()=>$('#kpis').classList.remove('neuf'),1300)}}else if(E&&!E.ct&&E.updated&&E.updated!==D.updated){D=E;draw()}else entete()}catch(e){entete()}
- setTimeout(()=>bt.classList.remove('tourne'),400);occupe=false}
-$('#actu').addEventListener('click',actualiser);
-let largeur=$('#chart').clientWidth,tempo;addEventListener('resize',()=>{clearTimeout(tempo);tempo=setTimeout(()=>{const l=$('#chart').clientWidth;if(Math.abs(l-largeur)>40){largeur=l;courbe(days(range),days(range).map(d=>perDay(site)[d]||0))}},250)});
-setInterval(()=>{if(!document.hidden)actualiser()},180000);
-setInterval(()=>{if(!document.hidden)entete()},30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-dernier>60000)actualiser()});
-{const b=$('#vmoi'),on=()=>{try{return localStorage.getItem('skipgc')==='t'}catch(e){return false}},maj=()=>{b.textContent=on()?'Mes visites ne sont pas comptées sur cet appareil (réactiver)':'Ne plus compter mes propres visites sur cet appareil'};
- b.addEventListener('click',()=>{try{on()?localStorage.removeItem('skipgc'):localStorage.setItem('skipgc','t')}catch(e){}maj()});maj()}
+(async () => {
+  /* ---------- Préférences globales (thème, animations, onglet, filtres) ---------- */
+  const TH = 'kves-tdb-theme', ANIME_KEY = 'kves-tdb-anime', TAB_KEY = 'kves-tdb-onglet', PREF = 'kves-tdb-filtres';
+  const TABS = ['resume', 'provenance', 'videos', 'outils'];
+  const $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
+  const el = (t, a = {}, tx) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (tx != null) e.textContent = tx; return e; };
+  const h = (t, c, tx) => { const e = document.createElement(t); if (c) e.className = c; if (tx != null) e.textContent = tx; return e; };
+  const fr = n => Number(n || 0).toLocaleString('fr-FR');
+  const frd = (v, dec) => Number(v || 0).toLocaleString('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+  const sum = a => a.reduce((x, y) => x + y, 0);
+  const iso = d => d.toISOString().slice(0, 10);
+
+  const estSombre = () => document.documentElement.dataset.theme === 'dark';
+  const majTheme = d => {
+    if (d) document.documentElement.dataset.theme = 'dark';
+    else delete document.documentElement.dataset.theme;
+    try { d ? localStorage.setItem(TH, 'dark') : localStorage.removeItem(TH); } catch (e) {}
+  };
+  try { if (localStorage.getItem(TH) === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}
+
+  let animePref = true;
+  try { if (localStorage.getItem(ANIME_KEY) === '0') animePref = false; } catch (e) {}
+  const mediaReduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const estCalme = () => !animePref || mediaReduce.matches;
+  const appliquerCalme = () => { document.documentElement.classList.toggle('calme', !animePref); };
+  appliquerCalme();
+  const majVisibilite = () => { document.body.classList.toggle('tab-cache', document.hidden); };
+  document.addEventListener('visibilitychange', majVisibilite);
+  majVisibilite();
+
+  /* ---------- Chiffrement (PBKDF2-SHA256 + AES-256-GCM) : logique inchangée ---------- */
+  const b64 = x => Uint8Array.from(atob(x), ch => ch.charCodeAt(0)), MEM = 'kves-stats-pw';
+  async function dechiffrer(E, pw) {
+    const S = crypto.subtle;
+    const k = await S.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    const key = await S.deriveKey({ name: 'PBKDF2', salt: b64(E.salt), iterations: E.iter, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    return JSON.parse(new TextDecoder().decode(await S.decrypt({ name: 'AES-GCM', iv: b64(E.iv) }, key, b64(E.ct))));
+  }
+  function ouvrir(E) {
+    return new Promise(res => {
+      const f = $('#verrou'), i = $('#vpw'), m = $('#vmsg'), c = $('#vmem');
+      const essai = async (pw, auto) => {
+        try {
+          const d = await dechiffrer(E, pw);
+          PW = pw;
+          if (c.checked && !auto) try { sessionStorage.setItem(MEM, pw); } catch (e) {}
+          f.hidden = true;
+          res(d);
+        } catch (e) {
+          if (auto) { try { sessionStorage.removeItem(MEM); } catch (_) {} m.textContent = ''; }
+          else m.textContent = 'Phrase secrète incorrecte.';
+          f.hidden = false;
+          i.focus();
+        }
+      };
+      $('#attente').hidden = true;
+      f.addEventListener('submit', ev => { ev.preventDefault(); m.textContent = 'Ouverture…'; essai(i.value, false); });
+      let mem = null;
+      try { localStorage.removeItem(MEM); mem = sessionStorage.getItem(MEM); } catch (e) {}
+      if (mem) essai(mem, true); else { f.hidden = false; i.focus(); }
+    });
+  }
+
+  const brut = async () => {
+    try {
+      const r = await fetch('https://raw.githubusercontent.com/DarkAngelDaoud/KVES-Auto-Manag-Vitrine/stats-data/data.json?' + Date.now(), { cache: 'no-store' });
+      if (r.ok) return await r.json();
+    } catch (e) {}
+    try { return await (await fetch('data.json?' + Date.now(), { cache: 'no-store' })).json(); } catch (e) { return null; }
+  };
+
+  let PW = null, CT = null, D = await brut(), OBJ = null;
+  try { OBJ = await (await fetch('objectifs.json?' + Date.now(), { cache: 'no-store' })).json(); } catch (e) {}
+  if (D && D.ct) { CT = D.ct; D = await ouvrir(D); }
+  if (!D || !D.updated) {
+    $('#attente').hidden = false;
+    $('#attente').textContent = "En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";
+    return;
+  }
+
+  /* ---------- Constantes métier & calculs (identiques à la version précédente) ---------- */
+  const SITES = [['all', 'Les deux vitrines'], ['auto', 'Auto-Manag'], ['cm', 'Coach-Mass']];
+  const RANGES = [[7, '7 derniers jours'], [30, '30 derniers jours'], [90, '90 derniers jours']];
+  const COUL = { auto: 'Auto-Manag', cm: 'Coach-Mass' };
+  const URL_V = { auto: 'https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/', cm: 'https://darkangeldaoud.github.io/KVES-Coach-Mass-Vitrine/' };
+  const DEB_APPLI = '2026-12-19', PEU = 30;
+  const RS = [
+    ['tiktok', 'TikTok', 'tt', '#111111'],
+    ['youtube', 'YouTube', 'yt', '#FF0000'],
+    ['instagram', 'Instagram', 'ig', '#E1306C'],
+    ['facebook', 'Facebook', 'fb', '#1877F2'],
+    ['whatsapp', 'WhatsApp', 'wa', '#25D366'],
+    ['linkedin', 'LinkedIn', 'in', '#0A66C2'],
+    ['whatsapp-pro', 'WhatsApp Business', 'wapro', '#128C7E'],
+    ['snapchat', 'Snapchat', 'snap', '#F7D400'],
+    ['x', 'X', 'x', '#536471'],
+    ['threads', 'Threads', 'th', '#7A4FF0'],
+    ['google-profil', 'Fiche Google', 'g', '#34A853']
+  ];
+  const LIENS = new Set(['facebook', 'instagram', 'instagram-bio', 'whatsapp', 'whatsapp-pro', 'snapchat', 'linkedin', 'tiktok-bio', 'youtube', 'x', 'threads', 'google-profil']);
+  const ETIQ = /^(whatsapp-pro|google-profil|facebook|instagram|tiktok|youtube|whatsapp|snapchat|linkedin|threads|x)(?:-(.+))?$/;
+  const INTERNE = /kves-(auto-manag|coach-mass)-vitrine/;
+  const AUTRES = {
+    qr: 'QR code', 'qr-affiche': 'QR affiche', 'qr-carte': 'QR carte de visite', 'qr-flyer': 'QR flyer', 'qr-video': 'QR dans les vidéos',
+    'video-fr': 'Vidéo en français', 'video-darija': 'Vidéo en darija', 'video-arabe': 'Vidéo en arabe',
+    app: 'Application', 'app-qr': 'Appli : QR code', 'app-partage': 'Appli : lien partagé'
+  };
+  const GEN = new Set(['bio', 'profil', 'page', 'pro']);
+  const QR_SUPPORTS = [['qr-affiche', 'Affiche'], ['qr-carte', 'Carte de visite'], ['qr-flyer', 'Flyer'], ['qr-video', 'Vidéo']];
+  const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+  const JOURS_L = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+  const SZ = { phone: 'Téléphone', largephone: 'Téléphone', tablet: 'Tablette', desktop: 'Ordinateur', desktophd: 'Grand écran', unknown: 'Inconnu' };
+  let RG = null; try { RG = new Intl.DisplayNames(['fr'], { type: 'region' }); } catch (e) {}
+
+  let site = 'all', range = 30, onglet = 'resume', outilVitrine = 'auto', qrSupport = 'qr-affiche', liensTous = false;
+  let EDIT = false, oubliConfirme = false, selBar = null, rafIds = {}, CREA = { r: 'tiktok', v: 'auto', n: '' }, lienCopieTimer = null;
+  let copieCanal = null, copieCanalTimer = null;
+
+  try {
+    const p = JSON.parse(localStorage.getItem(PREF) || '{}');
+    if (SITES.some(x => x[0] === p.site)) site = p.site;
+    if (RANGES.some(x => x[0] === p.range)) range = p.range;
+  } catch (e) {}
+  try {
+    const t = localStorage.getItem(TAB_KEY);
+    if (TABS.includes(t)) onglet = t;
+  } catch (e) {}
+  if (site !== 'all') outilVitrine = site;
+  const garder = () => { try { localStorage.setItem(PREF, JSON.stringify({ site, range })); } catch (e) {} };
+
+  const match = (p, s) => {
+    if (s === 'all') return true;
+    const e = /^(auto-manag|coach-mass)-/i.exec(p || '');
+    return e ? (e[1].toLowerCase() === 'auto-manag' ? 'auto' : 'cm') === s : (s === 'auto' ? /auto-manag/i : /coach-mass/i).test(p || '');
+  };
+  const versSite = p => /-vers-coach-mass$/i.test(p || '') ? 'cm' : /-vers-auto-manag$/i.test(p || '') ? 'auto' : null;
+  const TEST = n => /^test/i.test(String(n || '').trim());
+  const typeContact = p => /whatsapp/i.test(p || '') ? 'wa' : /appel/i.test(p || '') ? 'tel' : /e-?mail/i.test(p || '') ? 'mail' : null;
+  const slug = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+  function perDay(s) {
+    if (s === 'all') {
+      const a = net('auto'), c = net('cm'), m = {};
+      for (const k in a) m[k] = (m[k] || 0) + a[k];
+      for (const k in c) m[k] = (m[k] || 0) + c[k];
+      return m;
+    }
+    const m = {};
+    (D.hits || []).forEach(x => {
+      if (x.event || !match(x.path || '', s)) return;
+      (x.stats || []).forEach(d => { m[d.day] = (m[d.day] || 0) + (d.daily || 0); });
+    });
+    return m;
+  }
+  function arrivees(s) {
+    const m = {};
+    (D.hits || []).forEach(x => {
+      if (x.event && versSite(x.path) === s) (x.stats || []).forEach(d => { m[d.day] = (m[d.day] || 0) + (d.daily || 0); });
+    });
+    return m;
+  }
+  function net(s) {
+    const m = perDay(s), a = arrivees(s);
+    for (const d in a) if (m[d]) m[d] = Math.max(0, m[d] - a[d]);
+    return m;
+  }
+  const passages = (s, ds) => { const m = arrivees(s === 'auto' ? 'cm' : 'auto'); return sum(ds.map(d => m[d] || 0)); };
+  function days(n) {
+    const out = [], end = new Date(Math.max(Date.now(), +new Date(D.updated)));
+    for (let i = n - 1; i >= 0; i--) { const d = new Date(end); d.setUTCDate(d.getUTCDate() - i); out.push(iso(d)); }
+    return out;
+  }
+  function contacts(s, ds) {
+    const set = new Set(ds), c = { wa: 0, tel: 0, mail: 0 };
+    (D.hits || []).forEach(x => {
+      const t = x.event && match(x.path || '', s) && typeContact(x.path);
+      if (t) (x.stats || []).forEach(d => { if (set.has(d.day)) c[t] += d.daily || 0; });
+    });
+    c.n = c.wa + c.tel + c.mail;
+    return c;
+  }
+  function appli(s, ds) {
+    const m = perDay(s), u = ds.filter(d => d >= DEB_APPLI), set = new Set(u), v = sum(u.filter(d => d > DEB_APPLI).map(d => m[d] || 0));
+    let n = 0, nt = 0;
+    (D.hits || []).forEach(x => {
+      if (x.event && match(x.path || '', s) && /-appli$/i.test(x.path || '')) {
+        (x.stats || []).forEach(d => {
+          if (set.has(d.day)) { n += d.daily || 0; if (d.day > DEB_APPLI) nt += d.daily || 0; }
+        });
+      }
+    });
+    return { n, taux: v ? nt / v * 100 : null };
+  }
+  function reseau(n) {
+    const e = ETIQ.exec(n); if (e) return e[1];
+    if (/whatsapp-?(pro|business)|w4b/.test(n)) return 'whatsapp-pro';
+    if (/whatsapp|(^|\W)wa\.me/.test(n)) return 'whatsapp';
+    if (/facebook|(^|\W)fb\.(me|com)|^fb$/.test(n)) return 'facebook';
+    if (/instagram/.test(n)) return 'instagram';
+    if (/linkedin|lnkd\.in/.test(n)) return 'linkedin';
+    if (/snapchat|^snap$/.test(n)) return 'snapchat';
+    if (/tiktok/.test(n)) return 'tiktok';
+    if (/youtube|youtu\.be/.test(n)) return 'youtube';
+    if (/(^|\.|\/)threads\.(net|com)/.test(n)) return 'threads';
+    if (/twitter|(^|\.|\/)t\.co($|\/)|(^|\.|\/)x\.com/.test(n)) return 'x';
+    return null;
+  }
+  function classer(n) {
+    if (!n) return { fam: 'direct', cle: 'direct', nom: 'Accès direct ou inconnu' };
+    if (INTERNE.test(n)) return { fam: 'sites', cle: 'interne', nom: 'Ton autre vitrine' };
+    const r = reseau(n);
+    if (r) { const x = RS.find(c => c[0] === r); return { fam: r === 'google-profil' ? 'recherche' : 'social', cle: r, nom: x[1], lien: LIENS.has(n) }; }
+    if (AUTRES[n]) return { fam: 'liens', cle: n, nom: AUTRES[n] };
+    if (/^qr/.test(n)) return { fam: 'liens', cle: n, nom: 'QR ' + n.slice(2).replace(/^-/, '') };
+    if (/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|qwant|yandex|baidu)\./.test(n) || /^(google|bing|duckduckgo)$/.test(n)) {
+      return { fam: 'recherche', cle: 'recherche', nom: 'Google / recherche' };
+    }
+    return { fam: 'sites', cle: 'site:' + n, nom: n.replace(/^https?:\/\//, '').replace(/^www\./, '') };
+  }
+  let refsPeriode = true;
+  function refsDe(x) { const k = 'refs' + range; if (x[k]) return x[k]; refsPeriode = false; return x.refs || []; }
+  function sources(s = site) {
+    refsPeriode = true;
+    const m = new Map();
+    (D.hits || []).forEach(x => {
+      if (x.event || !match(x.path || '', s)) return;
+      refsDe(x).forEach(r => {
+        const n = (r.name || '').trim().toLowerCase();
+        if (TEST(n) || (s === 'all' && INTERNE.test(n))) return;
+        const c = classer(n), e = m.get(c.cle) || { ...c, count: 0 };
+        e.count += r.count;
+        m.set(c.cle, e);
+      });
+    });
+    if (s === 'all') {
+      (D.hits || []).forEach(x => {
+        if (!x.event || !versSite(x.path)) return;
+        (x['refs' + range] || []).forEach(r => {
+          const n = (r.name || '').trim().toLowerCase();
+          if (!/^[a-z0-9-]{1,40}$/.test(n) || TEST(n)) return;
+          const e = m.get(classer(n).cle);
+          if (e) e.count = Math.max(0, e.count - r.count);
+        });
+      });
+    }
+    return [...m.values()].filter(e => e.count > 0).sort((a, b) => (a.fam === 'direct') - (b.fam === 'direct') || b.count - a.count);
+  }
+  /* Aligné sur classer(n).cle (correction faisabilité 8075711854) pour afficher les contacts de tous les canaux */
+  function contactsParCanal(s = site) {
+    const m = {};
+    (D.hits || []).forEach(x => {
+      if (!x.event || !match(x.path || '', s) || !typeContact(x.path)) return;
+      const list = x['refs' + range] || x.refs || [];
+      list.forEach(r => {
+        const n = (r.name || '').trim().toLowerCase();
+        if (TEST(n)) return;
+        const cle = classer(n).cle;
+        m[cle] = (m[cle] || 0) + r.count;
+      });
+    });
+    return m;
+  }
+  const nomVideo = n => {
+    const e = ETIQ.exec(n);
+    if (e && e[2] && !GEN.has(e[2]) && e[1] !== 'google-profil') return { titre: e[2].replace(/-/g, ' '), reseau: RS.find(x => x[0] === e[1])[1] };
+    if (/^video-/.test(n)) return { titre: AUTRES[n] || ('Vidéo ' + n.slice(6).replace(/-/g, ' ')), reseau: 'Vidéo' };
+    return null;
+  };
+  /* Groupement par (ref, vitrine) pour afficher « Réseau · Vitrine » (correction 8075711854) */
+  function videos() {
+    const m = new Map();
+    (D.hits || []).forEach(x => {
+      if (!match(x.path || '', site)) return;
+      const k = !x.event ? 'v' : typeContact(x.path) ? 'c' : /-appli$/i.test(x.path || '') ? 'a' : site === 'all' && versSite(x.path) ? 'p' : null;
+      if (!k) return;
+      const vKey = k === 'p' ? versSite(x.path) : (match(x.path || '', 'auto') ? 'auto' : 'cm');
+      const list = k === 'v' ? refsDe(x) : (x['refs' + range] || x.refs || []);
+      list.forEach(r => {
+        const n = (r.name || '').trim().toLowerCase(), info = !TEST(n) && nomVideo(n);
+        if (!info) return;
+        const cle = n + '|' + vKey;
+        const titreCap = info.titre ? info.titre[0].toUpperCase() + info.titre.slice(1) : info.titre;
+        const e = m.get(cle) || { titre: titreCap, reseau: info.reseau, vitrine: COUL[vKey], v: 0, c: 0, a: 0, p: 0 };
+        e[k] += r.count;
+        m.set(cle, e);
+      });
+    });
+    return [...m.values()].map(e => ({ ...e, v: Math.max(0, e.v - e.p) })).filter(e => e.v || e.a || e.c).sort((a, b) => b.c - a.c || b.a - a.a || b.v - a.v);
+  }
+  function lab(k, x) {
+    if (k === 'sizes') return SZ[x.id] || x.name || x.id || 'Inconnu';
+    if (k === 'locations') {
+      let r = null;
+      try { r = RG && x.id && RG.of(String(x.id).toUpperCase()); } catch (e) {}
+      return r && r !== String(x.id).toUpperCase() ? r : (x.name || 'Inconnu');
+    }
+    return x.name || 'Inconnu';
+  }
+  function siteList(key) {
+    const m = new Map();
+    (D.hits || []).forEach(x => {
+      if (x.event || !match(x.path || '', site)) return;
+      ((x.lists || {})[key] || []).forEach(r => {
+        const k = key === 'sizes' ? lab(key, r) : (r.id || r.name);
+        const e = m.get(k) || { id: key === 'sizes' ? k : r.id, name: r.name, count: 0 };
+        e.count += r.count;
+        m.set(k, e);
+      });
+    });
+    return [...m.values()].sort((a, b) => b.count - a.count);
+  }
+
+  /* ---------- Compteurs animés ---------- */
+  function compte(node, val, cle, suf = '', dec = 0, animer = true) {
+    if (!animer || estCalme() || val === 0) { node.textContent = frd(val, dec) + suf; return; }
+    cancelAnimationFrame(rafIds[cle]);
+    const t0 = performance.now(), dur = 900;
+    const pas = t => {
+      const x = Math.min(1, Math.max(0, (t - t0) / dur)), e = 1 - Math.pow(1 - x, 3);
+      node.textContent = frd(val * e, dec) + suf;
+      if (x < 1) rafIds[cle] = requestAnimationFrame(pas);
+      else node.textContent = frd(val, dec) + suf;
+    };
+    node.textContent = frd(0, dec) + suf;
+    rafIds[cle] = requestAnimationFrame(pas);
+  }
+  function relancerAnim() {
+    document.body.classList.remove('anim-on');
+    if (estCalme()) return;
+    void document.body.offsetWidth;
+    document.body.classList.add('anim-on');
+  }
+
+  /* ---------- En-tête ---------- */
+  function ilya(t) {
+    const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000));
+    if (m < 1) return 'À l’instant';
+    if (m < 60) return 'Il y a ' + m + ' min';
+    const hh = Math.floor(m / 60);
+    if (hh < 24) return 'Il y a ' + hh + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : '');
+    return new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Africa/Casablanca' });
+  }
+  function entete() {
+    const bt = $('#actu'), vieux = Date.now() - new Date(D.updated) > 432e5;
+    bt.hidden = false;
+    bt.classList.toggle('vieux', vieux);
+    $('#maj').textContent = (vieux ? 'Ancien : ' : '') + ilya(D.updated);
+    bt.title = 'Dernière mise à jour : ' + new Date(D.updated).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Casablanca' });
+  }
+
+  /* ---------- Export CSV autonome (réutilisé dans Outils > Réglages et le tableau) ---------- */
+  function periodeLabel() {
+    const sTxt = (SITES.find(x => x[0] === site) || SITES[0])[1].toLowerCase();
+    return range + ' derniers jours, ' + sTxt;
+  }
+  function telechargerCsv() {
+    const ds = days(range), a = perDay('auto'), c = perDay('cm');
+    const L = [...ds].reverse().map(d => ({ d, a: a[d] || 0, c: c[d] || 0, k: contacts('all', [d]).n, p: d < DEB_APPLI ? '' : appli('all', [d]).n }));
+    const txt = '\ufeffJour;Auto-Manag;Coach-Mass;Contacts;Vers application\r\n' + L.map(x => [x.d, x.a, x.c, x.k, x.p].join(';')).join('\r\n') + '\r\n';
+    const u = URL.createObjectURL(new Blob([txt], { type: 'text/csv' })), l = document.createElement('a');
+    l.href = u;
+    l.download = 'kves-statistiques-' + iso(new Date()) + (matchMedia('(pointer: coarse)').matches ? '-M' : '-O') + '.csv';
+    document.body.appendChild(l); l.click(); l.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 4000);
+  }
+
+  /* ---------- Gestion des 4 onglets (clavier + mémoire) ---------- */
+  function allerOnglet(id, focusTab = false) {
+    if (!TABS.includes(id)) id = 'resume';
+    onglet = id;
+    try { localStorage.setItem(TAB_KEY, id); } catch (e) {}
+    const nav = $('#onglets'), idx = TABS.indexOf(id);
+    nav.style.setProperty('--tab-i', String(idx));
+    nav.querySelectorAll('[role="tab"]').forEach(b => {
+      const actif = b.dataset.tab === id;
+      b.setAttribute('aria-selected', String(actif));
+      b.tabIndex = actif ? 0 : -1;
+      if (actif && focusTab) b.focus();
+    });
+    TABS.forEach(t => { $('#panel-' + t).hidden = t !== id; });
+    $('#ctl').hidden = id === 'outils';
+    selBar = null;
+    draw(false);
+    observer();
+    if (id === 'resume') ajusterFlux();
+  }
+
+  $('#onglets').addEventListener('click', ev => {
+    const b = ev.target.closest('[role="tab"]');
+    if (b && b.dataset.tab !== onglet) allerOnglet(b.dataset.tab, false);
+  });
+  $('#onglets').addEventListener('keydown', ev => {
+    const i = TABS.indexOf(onglet);
+    let next = -1;
+    if (ev.key === 'ArrowRight') next = (i + 1) % TABS.length;
+    else if (ev.key === 'ArrowLeft') next = (i - 1 + TABS.length) % TABS.length;
+    else if (ev.key === 'Home') next = 0;
+    else if (ev.key === 'End') next = TABS.length - 1;
+    if (next >= 0) { ev.preventDefault(); allerOnglet(TABS[next], true); }
+  });
+
+  $('#sel-site').addEventListener('change', ev => { site = ev.target.value; if (site !== 'all') outilVitrine = site; selBar = null; garder(); draw(false); });
+  $('#sel-range').addEventListener('change', ev => { range = Number(ev.target.value); selBar = null; garder(); draw(false); });
+
+  /* ---------- Cartes : ONGLET RÉSUMÉ ---------- */
+  function heroSvg(vals) {
+    const W = 330, H = 74, pad = 8, n = vals.length;
+    const pts = n >= 2
+      ? vals.map((v, i) => [i / (n - 1) * (W - 12), (H - pad) - v / Math.max(1, ...vals) * (H - pad * 2)])
+      : [[0, H - pad], [W - 12, H - pad]];
+    const dLine = 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
+    const last = pts[pts.length - 1];
+    const svg = el('svg', { class: 'hero-svg', viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' });
+    svg.appendChild(el('path', { class: 'aire', d: dLine + ` V${H} H0 Z` }));
+    svg.appendChild(el('path', { class: 'trace', pathLength: '1', d: dLine }));
+    svg.appendChild(el('circle', { class: 'phare', cx: last[0].toFixed(1), cy: last[1].toFixed(1), r: '6' }));
+    svg.appendChild(el('circle', { class: 'point-fin', cx: last[0].toFixed(1), cy: last[1].toFixed(1), r: '6' }));
+    return svg;
+  }
+
+  function heroCarte({ ds, tot, prev, avant, src, ct, ap, vals, animer }) {
+    const c = $('#hero');
+    c.replaceChildren();
+    c.appendChild(heroSvg(vals));
+    c.appendChild(h('p', 'hero-lbl', 'À retenir'));
+
+    const best = src.find(x => x.fam !== 'direct');
+    const cr = contactsParCanal();
+    const topContact = src.filter(x => x.fam !== 'direct').map(x => ({ nom: x.nom, c: cr[x.cle] || 0, n: x.count })).sort((a, b) => b.c - a.c || b.n - a.n)[0];
+    const dPct = avant && prev ? Math.round((tot - prev) / prev * 100) : null;
+
+    let titre = 'Pas encore de visite sur cette période.';
+    let desc = 'Partage un lien court ou une vidéo pour voir tes premiers chiffres ici.';
+    if (tot > 0 && tot < PEU) {
+      titre = 'Encore peu de visites : ces chiffres donnent une idée.';
+      desc = fr(tot) + ' visite' + (tot > 1 ? 's' : '') + ' en ' + range + ' jours' + (best ? ', surtout via ' + best.nom : '') + '.';
+    } else if (tot >= PEU) {
+      const mSource = (topContact && topContact.c > 0 ? topContact.nom : best ? best.nom : '');
+      if (dPct != null && dPct >= 10) titre = 'Tes visites progressent' + (mSource ? ', surtout grâce à ' + mSource : '') + '.';
+      else if (dPct != null && dPct <= -10) titre = 'Tes visites baissent cette période.';
+      else titre = 'Tes visites restent stables' + (mSource ? ' (' + mSource + ' en tête)' : '') + '.';
+      desc = fr(tot) + ' visites en ' + range + ' jours' + (dPct != null && dPct !== 0 ? ', soit ' + Math.abs(dPct) + ' % de ' + (dPct > 0 ? 'plus' : 'moins') + ' que les ' + range + ' jours d’avant.' : '.');
+    }
+    c.appendChild(h('h2', '', titre));
+    c.appendChild(h('p', 'hero-desc', desc));
+
+    const act = h('div', 'hero-action');
+    act.appendChild(h('p', 'hero-lbl', 'À faire maintenant'));
+    let conseil = 'Crée un lien propre pour ta prochaine vidéo afin de suivre ce qu’elle t’apporte.';
+    if (tot >= PEU && ap.taux != null && ap.taux < 20) {
+      conseil = 'Montre le bouton « Ouvrir l’application » dans ta prochaine vidéo : ' + frd(ap.taux, 0) + ' visiteurs sur 100 seulement l’utilisent.';
+    } else if (tot >= PEU && ct.n === 0) {
+      conseil = 'Termine ta prochaine publication par une invitation claire à t’écrire.';
+    } else if (tot >= PEU) {
+      const di = src.find(x => x.fam === 'direct'), st = sum(src.map(x => x.count));
+      if (di && st >= PEU && di.count / st > 0.4) {
+        conseil = pct(di.count, st) + ' % des visites n’ont pas de provenance : utilise un lien court différent sur chaque réseau.';
+      }
+    }
+    act.appendChild(h('p', 'act-txt', conseil));
+    const bt = h('button', 'btn-blanc', 'Préparer le lien de la vidéo');
+    bt.type = 'button';
+    bt.onclick = () => {
+      allerOnglet('videos', false);
+      const inp = $('#video-form input[type="text"]');
+      if (inp) inp.focus();
+    };
+    act.appendChild(bt);
+    c.appendChild(act);
+    void animer;
+  }
+
+  function iconeSvg(type) {
+    const svg = el('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    if (type === 'oeil') {
+      svg.appendChild(el('path', { d: 'M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z' }));
+      svg.appendChild(el('circle', { cx: '12', cy: '12', r: '2.8' }));
+    } else if (type === 'tel') {
+      svg.appendChild(el('rect', { x: '7', y: '2.5', width: '10', height: '19', rx: '2.5' }));
+      svg.appendChild(el('path', { d: 'M11 18h2' }));
+    } else {
+      svg.appendChild(el('path', { d: 'M4 5h16v11H10l-5 4v-4H4z' }));
+    }
+    return svg;
+  }
+
+  function ajusterFlux() {
+    document.querySelectorAll('.flux-piste').forEach(p => {
+      const w = Math.max(40, p.clientWidth - 8);
+      p.style.setProperty('--dx', w + 'px');
+    });
+  }
+
+  function cheminCarte(tot, ct, ap, animer) {
+    const c = $('#chemin');
+    c.replaceChildren(h('h2', '', 'Le chemin de tes visiteurs'));
+    if (!tot) { c.appendChild(h('p', 'empty', 'Pas encore de visite sur cette période.')); return; }
+
+    /* Points animés suivant les vrais taux, masqués sous 30 visites (règle README maquette-v2) */
+    const flux = h('div', 'flux');
+    flux.setAttribute('aria-hidden', 'true');
+    flux.appendChild(h('div', 'flux-ligne'));
+    if (tot >= PEU && !estCalme()) {
+      const p1 = h('div', 'flux-piste p1'), p2 = h('div', 'flux-piste p2');
+      const tauxAp = ap.taux == null ? 0 : Math.min(100, Math.max(0, ap.taux));
+      const pass1 = tauxAp > 0 ? Math.max(1, Math.min(10, Math.round(tauxAp / 10))) : 0;
+      for (let i = 0; i < 10; i++) {
+        const pt = h('span', 'flux-pt ' + (i < pass1 ? 'passe' : 'perdu1'));
+        pt.style.animationDelay = (i * 0.7).toFixed(1) + 's';
+        p1.appendChild(pt);
+      }
+      const tauxCt = ap.n > 0 ? Math.min(100, Math.max(0, ct.n / ap.n * 100)) : 0;
+      const pass2 = tauxCt > 0 ? Math.max(1, Math.min(7, Math.round(tauxCt / 14))) : 0;
+      for (let i = 0; i < 7; i++) {
+        const pt = h('span', 'flux-pt ' + (i < pass2 ? 'passe' : 'perdu2'));
+        pt.style.animationDelay = (0.5 + i * 1.0).toFixed(1) + 's';
+        p2.appendChild(pt);
+      }
+      flux.appendChild(p1);
+      flux.appendChild(p2);
+    }
+    const e1 = h('div', 'flux-etape e1'); e1.appendChild(iconeSvg('oeil'));
+    const e2 = h('div', 'flux-etape e2' + (tot >= PEU ? ' arrivee' : '')); e2.appendChild(iconeSvg('tel'));
+    const e3 = h('div', 'flux-etape e3' + (tot >= PEU ? ' arrivee' : '')); e3.appendChild(iconeSvg('msg'));
+    flux.appendChild(e1); flux.appendChild(e2); flux.appendChild(e3);
+    c.appendChild(flux);
+    requestAnimationFrame(ajusterFlux);
+
+    const tauxCtTot = tot ? Math.min(100, ct.n / tot * 100) : 0;
+    const tauxApTot = ap.taux == null ? null : Math.min(100, ap.taux);
+    const fmtRate = v => v == null ? 'depuis le 19 déc.' : frd(v, v > 0 && v < 10 ? 1 : 0) + ' sur 100';
+    const liste = h('div', 'chemin-liste');
+    const items = [
+      ['Visitent la vitrine', null, tot, 100, 'navy'],
+      ['Ouvrent l’application', fmtRate(tauxApTot), ap.n, tauxApTot || 0, 'green'],
+      ['T’écrivent', fmtRate(tauxCtTot), ct.n, tauxCtTot, 'green']
+    ];
+    items.forEach(([lbl, rt, val, width, col], idx) => {
+      const bloc = h('div');
+      const t = h('div', 'chemin-tete');
+      const left = h('span', '', lbl);
+      if (rt) left.appendChild(h('span', 'ratio', rt));
+      const num = h('strong');
+      compte(num, val, 'ch' + idx, '', 0, animer);
+      t.appendChild(left); t.appendChild(num);
+      const piste = h('div', 'piste');
+      const bar = h('span', 'bx ' + col);
+      bar.style.width = (val > 0 ? Math.max(3, width) : 0) + '%';
+      piste.appendChild(bar);
+      bloc.appendChild(t); bloc.appendChild(piste);
+      liste.appendChild(bloc);
+    });
+    c.appendChild(liste);
+    if (tot < PEU) c.appendChild(h('p', 'note', 'Moins de ' + PEU + ' visites : ces chiffres peuvent encore beaucoup bouger.'));
+  }
+
+  function seriesGraph(ds) {
+    const m = perDay(site);
+    if (range !== 90) {
+      return {
+        titre: 'Visites par jour',
+        sem: false,
+        pts: ds.map(d => ({
+          d,
+          val: m[d] || 0,
+          court: new Date(d + 'T00:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+          long: new Date(d + 'T00:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+        }))
+      };
+    }
+    /* 90 jours affichés par semaine (13 semaines, règle README maquette-v2) */
+    const pts = [];
+    for (let i = 0; i < ds.length; i += 7) {
+      const chunk = ds.slice(i, i + 7);
+      const last = chunk[chunk.length - 1];
+      const lbl = new Date(last + 'T00:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+      pts.push({
+        d: last,
+        val: sum(chunk.map(day => m[day] || 0)),
+        court: lbl,
+        long: 'Semaine au ' + lbl
+      });
+    }
+    return { titre: 'Visites par semaine', sem: true, pts };
+  }
+
+  function courbeCarte(ds) {
+    const c = $('#courbe');
+    const ouvert = !!c.querySelector('#jours details[open]');
+    c.replaceChildren();
+    const s = seriesGraph(ds), pts = s.pts, dernier = pts.length - 1;
+    const max = Math.max(0, ...pts.map(p => p.val));
+    const maxI = pts.findIndex(p => p.val === max && max > 0);
+    if (selBar == null || selBar > dernier) selBar = dernier;
+
+    const tete = h('div', 'tete');
+    tete.appendChild(h('h2', '', s.titre));
+    const bv = h('span', 'bulle-val');
+    bv.setAttribute('aria-live', 'polite');
+    tete.appendChild(bv);
+    c.appendChild(tete);
+
+    const majBulle = i => {
+      const p = pts[i] || pts[dernier];
+      const lib = i === dernier ? (s.sem ? 'Cette semaine' : 'Aujourd’hui') : p.court;
+      bv.replaceChildren(document.createTextNode(lib + ' : '), h('strong', '', fr(p.val)));
+      graph.querySelectorAll('.by').forEach((elB, idx) => {
+        elB.classList.toggle('sel', idx === i && i !== dernier);
+      });
+    };
+
+    if (!max) {
+      c.appendChild(h('p', 'empty', 'Pas encore de visite sur cette période.'));
+      return;
+    }
+    c.appendChild(h('p', 'sous-t', 'Glisse ton doigt sur les barres ou utilise les flèches du clavier.'));
+
+    const graph = h('div', 'graph');
+    graph.setAttribute('role', 'group');
+    graph.setAttribute('aria-label', s.titre + ' sur ' + range + ' jours');
+    pts.forEach((p, i) => {
+      const bt = h('button', 'barre-btn');
+      bt.type = 'button';
+      bt.setAttribute('aria-label', p.long + ' : ' + fr(p.val) + ' visite' + (p.val > 1 ? 's' : ''));
+      const bar = h('span', 'by' + (p.val === 0 ? ' vide' : i === maxI ? ' max' : i === dernier ? ' now' : ''));
+      bar.style.height = (p.val > 0 ? Math.max(4, Math.round(p.val / max * 100)) : 2) + '%';
+      bar.style.animationDelay = (i * 0.5 / Math.max(1, pts.length)).toFixed(3) + 's';
+      bt.appendChild(bar);
+      bt.addEventListener('focus', () => { selBar = i; majBulle(i); });
+      bt.addEventListener('click', () => { selBar = i; majBulle(i); });
+      bt.addEventListener('keydown', ev => {
+        const bts = [...graph.querySelectorAll('.barre-btn')];
+        if (ev.key === 'ArrowRight' && i < dernier) { ev.preventDefault(); bts[i + 1].focus(); }
+        else if (ev.key === 'ArrowLeft' && i > 0) { ev.preventDefault(); bts[i - 1].focus(); }
+        else if (ev.key === 'Home') { ev.preventDefault(); bts[0].focus(); }
+        else if (ev.key === 'End') { ev.preventDefault(); bts[dernier].focus(); }
+      });
+      graph.appendChild(bt);
+    });
+    const pointerPick = ev => {
+      const r = graph.getBoundingClientRect();
+      if (!r.width) return;
+      const i = Math.min(dernier, Math.max(0, Math.floor((ev.clientX - r.left) / r.width * pts.length)));
+      if (i !== selBar) { selBar = i; majBulle(i); }
+    };
+    graph.addEventListener('pointerdown', pointerPick);
+    graph.addEventListener('pointermove', ev => { if (ev.buttons || ev.pointerType === 'mouse' || ev.pointerType === 'touch') pointerPick(ev); });
+    graph.addEventListener('pointerleave', () => { selBar = dernier; majBulle(dernier); });
+    c.appendChild(graph);
+    majBulle(selBar);
+
+    const pied = h('div', 'graph-pied');
+    pied.appendChild(h('span', '', pts[0].court));
+    if (maxI >= 0) pied.appendChild(h('span', '', 'Record : ' + fr(max) + ', ' + (maxI === dernier && s.sem ? 'cette semaine' : 'le ' + pts[maxI].court)));
+    pied.appendChild(h('span', '', pts[dernier].court));
+    c.appendChild(pied);
+
+    /* Tableau des valeurs accessible au clavier */
+    const jBox = h('div'); jBox.id = 'jours';
+    const dt = h('details'); dt.open = ouvert;
+    dt.appendChild(h('summary', '', 'Voir le tableau des valeurs'));
+    const z = h('div', 'defile'); z.tabIndex = 0; z.setAttribute('role', 'region'); z.setAttribute('aria-label', 'Chiffres jour par jour');
+    const a = perDay('auto'), cm = perDay('cm');
+    const t = h('table', 't jours'), hd = h('tr');
+    ['Jour', 'Auto-Manag', 'Coach-Mass', 'Contacts', 'Appli'].forEach(lbl => { const th = h('th', '', lbl); th.scope = 'col'; hd.appendChild(th); });
+    const thd = h('thead'); thd.appendChild(hd); t.appendChild(thd);
+    const tb = h('tbody');
+    [...ds].reverse().forEach(d => {
+      const tr = h('tr');
+      const rth = h('th', '', new Date(d + 'T00:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }));
+      rth.scope = 'row'; tr.appendChild(rth);
+      const vals = [a[d] || 0, cm[d] || 0, contacts('all', [d]).n, d < DEB_APPLI ? null : appli('all', [d]).n];
+      vals.forEach(v => tr.appendChild(h('td', v ? '' : 'zero', v == null ? '–' : fr(v))));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); z.appendChild(t); dt.appendChild(z);
+    jBox.appendChild(dt);
+    c.appendChild(jBox);
+  }
+
+  /* Objectif du mois (formulaire et sauvegarde GitHub API inchangés) */
+  const OBJ_LOC = 'kves-objectifs', GH_KEY = 'kves-gh', GH_API = 'https://api.github.com/repos/DarkAngelDaoud/KVES-Auto-Manag-Vitrine/contents/objectifs.json';
+  try { const l = JSON.parse(localStorage.getItem(OBJ_LOC) || 'null'); if (l && l.visites_par_mois != null) OBJ = l; } catch (e) {}
+  const b64u = t => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+  async function enregistrerPartout(o, cle) {
+    const hd = { Authorization: 'Bearer ' + cle, Accept: 'application/vnd.github+json' };
+    const r = await fetch(GH_API + '?ref=main', { headers: hd });
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'clé GitHub refusée' : 'GitHub ' + r.status);
+    const sha = (await r.json()).sha;
+    const p = await fetch(GH_API, {
+      method: 'PUT',
+      headers: { ...hd, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Objectifs du mois modifiés depuis le tableau', sha, branch: 'main', content: b64u(JSON.stringify(o, null, 2) + '\n') })
+    });
+    if (!p.ok) throw new Error(p.status === 401 || p.status === 403 ? 'clé GitHub refusée' : 'GitHub ' + p.status);
+  }
+  function objectifForm(c) {
+    const f = h('form', 'obj-form'); f.noValidate = true;
+    const cle = (() => { try { localStorage.removeItem(GH_KEY); return sessionStorage.getItem(GH_KEY) || ''; } catch (e) { return ''; } })();
+    const champ = (lbl, val) => {
+      const l = h('label', '', lbl), i = document.createElement('input');
+      i.type = 'number'; i.min = '0'; i.step = '1'; i.inputMode = 'numeric'; i.value = val || '';
+      l.appendChild(i); f.appendChild(l); return i;
+    };
+    const iv = champ('Visites par mois', OBJ && OBJ.visites_par_mois);
+    const ic = champ('Contacts par mois', OBJ && OBJ.contacts_par_mois);
+    const d = h('details', 'partout');
+    d.appendChild(h('summary', '', cle ? 'Enregistré aussi sur tous tes appareils ✓' : 'Appliquer aussi sur tous tes appareils'));
+    const lk = h('label', '', 'Clé GitHub (à coller une seule fois)');
+    const ik = document.createElement('input'); ik.type = 'password'; ik.autocomplete = 'off'; ik.placeholder = cle ? 'déjà enregistrée sur cet appareil' : 'github_pat_…';
+    lk.appendChild(ik); d.appendChild(lk);
+    if (cle) {
+      const ou = h('button', 'lien-btn', 'Oublier la clé sur cet appareil'); ou.type = 'button';
+      ou.onclick = () => { try { sessionStorage.removeItem(GH_KEY); localStorage.removeItem(GH_KEY); } catch (e) {} objectifCarte(false); };
+      d.appendChild(ou);
+    }
+    f.appendChild(d);
+    const bas = h('div', 'obj-act');
+    const an = h('button', 'btn-sec', 'Annuler'); an.type = 'button'; an.onclick = () => { EDIT = false; objectifCarte(false); };
+    const ok = h('button', 'btn-prim', 'Enregistrer'); ok.type = 'submit';
+    bas.appendChild(an); bas.appendChild(ok);
+    const msg = h('p', 'note'); msg.setAttribute('role', 'status');
+    f.appendChild(bas); f.appendChild(msg);
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const v = Math.max(0, parseInt(iv.value, 10) || 0), cc = Math.max(0, parseInt(ic.value, 10) || 0);
+      if (!v && !cc) { msg.textContent = 'Indique au moins un objectif.'; return; }
+      const o = { visites_par_mois: v, contacts_par_mois: cc }, k = ik.value.trim() || cle;
+      OBJ = o; try { localStorage.setItem(OBJ_LOC, JSON.stringify(o)); } catch (e) {}
+      if (!k) { EDIT = false; objectifCarte(false); $('#objectif .etat-obj').textContent = 'Enregistré sur cet appareil.'; return; }
+      ok.disabled = true; msg.textContent = 'Enregistrement…';
+      try {
+        await enregistrerPartout(o, k);
+        try { if (ik.value.trim()) sessionStorage.setItem(GH_KEY, k); localStorage.removeItem(OBJ_LOC); } catch (e) {}
+        EDIT = false; objectifCarte(false); $('#objectif .etat-obj').textContent = 'Enregistré partout ✓';
+      } catch (e) {
+        ok.disabled = false; msg.textContent = 'Enregistré sur cet appareil seulement : ' + e.message + '.';
+      }
+    });
+    c.appendChild(f); iv.focus();
+  }
+  function objectifCarte(animer = true) {
+    const c = $('#objectif');
+    if (EDIT && c.querySelector('form') && c.contains(document.activeElement)) return;
+    c.replaceChildren();
+    const now = new Date(), moisNom = now.toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
+    const tete = h('div', 'tete');
+    tete.appendChild(h('h2', '', 'Objectif de ' + moisNom));
+    if (!EDIT && OBJ && (OBJ.visites_par_mois || OBJ.contacts_par_mois)) {
+      const mod = h('button', 'lien-btn', 'Modifier'); mod.type = 'button';
+      mod.onclick = () => { EDIT = true; objectifCarte(false); };
+      tete.appendChild(mod);
+    }
+    c.appendChild(tete);
+    if (EDIT) { objectifForm(c); return; }
+    if (!OBJ || !(OBJ.visites_par_mois || OBJ.contacts_par_mois)) {
+      const b = h('button', 'btn-prim', 'Fixer un objectif'); b.type = 'button';
+      b.onclick = () => { EDIT = true; objectifCarte(false); };
+      c.appendChild(b); return;
+    }
+    const mois = iso(now).slice(0, 7), joursMois = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate(), jr = now.getUTCDate();
+    const resteJ = Math.max(1, joursMois - jr + 1);
+    const pm = perDay('all'); let vis = 0; for (const d in pm) if (d.startsWith(mois)) vis += pm[d];
+    let con = 0; (D.hits || []).forEach(x => { if (x.event && typeContact(x.path)) (x.stats || []).forEach(d => { if (String(d.day).startsWith(mois)) con += d.daily || 0; }); });
+    const liste = h('div', 'obj-liste');
+    [[vis, OBJ.visites_par_mois, 'visites', 'green', true], [con, OBJ.contacts_par_mois, 'contacts', 'navy', false]].forEach(([v, o, lbl, col, avecReflet], idx) => {
+      if (!o) return;
+      const bloc = h('div'), p = Math.min(100, Math.round(v / o * 100));
+      const ln = h('div', 'obj-ligne');
+      const left = h('span'); const num = h('strong'); compte(num, v, 'obj' + idx, '', 0, animer);
+      left.appendChild(num); left.appendChild(document.createTextNode(' ' + lbl + ' sur ' + fr(o)));
+      const rt = h('span', 'pct' + (v >= o ? ' ok' : '')); compte(rt, p, 'objp' + idx, ' %', 0, animer);
+      ln.appendChild(left); ln.appendChild(rt); bloc.appendChild(ln);
+      const piste = h('div', 'piste obj');
+      const bx = h('span', 'bx ' + col + (avecReflet && v > 0 ? ' reflet' : ''));
+      bx.style.width = (v > 0 ? Math.max(3, p) : 0) + '%';
+      piste.appendChild(bx); bloc.appendChild(piste);
+      if (idx === 0) {
+        bloc.appendChild(h('p', 'note', v >= o ? 'Bravo, objectif atteint.' : 'Il en manque ' + fr(o - v) + ', soit ' + fr(Math.ceil((o - v) / resteJ)) + ' par jour.'));
+      }
+      liste.appendChild(bloc);
+    });
+    c.appendChild(liste);
+    c.appendChild(h('p', 'note etat-obj', ''));
+  }
+
+  /* ---------- Cartes : ONGLET PROVENANCE ---------- */
+  function sourcesCarte(src, animer) {
+    const c = $('#sources'); c.replaceChildren();
+    const cr = contactsParCanal();
+    const rows = src.map(x => ({ ...x, c: cr[x.cle] || 0 }));
+    const best = rows.find(x => x.fam !== 'direct');
+    c.appendChild(h('h2', 'grand', best ? 'Publie d’abord sur ' + best.nom + '.' : 'D’où viennent tes visiteurs ?'));
+    c.appendChild(h('p', 'sous-t', best ? 'C’est le canal qui t’amène le plus de visites' + (best.c ? ' et de contacts' : '') + ' (' + (refsPeriode ? range + ' derniers jours' : '90 derniers jours') + ').' : 'Visites et contacts par canal · ' + (refsPeriode ? range + ' derniers jours' : '90 derniers jours')));
+    if (!rows.length) { c.appendChild(h('p', 'empty', 'Pas encore de provenance sur cette période. Partage tes liens courts dans l’onglet Outils.')); return; }
+
+    const mx = Math.max(1, ...rows.map(x => x.count));
+    const t = h('table', 't'), hd = h('tr');
+    [['Canal'], ['Visites'], ['Contacts']].forEach(([lbl]) => { const th = h('th', '', lbl); th.scope = 'col'; hd.appendChild(th); });
+    const thd = h('thead'); thd.appendChild(hd); t.appendChild(thd);
+    const tb = h('tbody');
+    rows.slice(0, 8).forEach((x, i) => {
+      const tr = h('tr', i === 0 && x.fam !== 'direct' ? 'premier' : x.fam === 'direct' ? 'dim' : '');
+      const th = h('th'); th.scope = 'row';
+      th.appendChild(h('div', '', x.nom));
+      const p = h('div', 'piste mini');
+      const bx = h('span', 'bx ' + (i === 0 && x.fam !== 'direct' ? 'green reflet' : x.fam === 'direct' ? 'muted' : 'navy'));
+      bx.style.width = Math.max(3, x.count / mx * 100) + '%';
+      bx.style.animationDelay = ((i + 1) * 0.07).toFixed(2) + 's';
+      p.appendChild(bx); th.appendChild(p);
+      const tdV = h('td'); compte(tdV, x.count, 'src' + i, '', 0, animer);
+      const tdC = h('td', i === 0 && x.c > 0 ? 'pos' : '', fr(x.c));
+      tr.appendChild(th); tr.appendChild(tdV); tr.appendChild(tdC); tb.appendChild(tr);
+    });
+    t.appendChild(tb); c.appendChild(t);
+
+    const vus = new Set(rows.map(x => x.cle));
+    const absents = RS.filter(([k]) => !vus.has(k) && k !== 'google-profil').map(x => x[1]);
+    if (absents.length) {
+      c.appendChild(h('p', 'note', 'Rien encore via ' + (absents.length > 5 ? absents.slice(0, 4).join(', ') + ' et ' + (absents.length - 4) + ' autres' : absents.join(', ')) + '.'));
+    }
+  }
+
+  function compareCarte(ds) {
+    const c = $('#compare'); c.replaceChildren(h('h2', '', 'Les deux vitrines'));
+    const data = ['auto', 'cm'].map(s => {
+      const m = perDay(s);
+      return { s, v: sum(ds.map(d => m[d] || 0)), a: appli(s, ds).n, k: contacts(s, ds).n };
+    });
+    const t = h('table', 't cmp'), hd = h('tr');
+    const blank = h('th'); blank.scope = 'col'; hd.appendChild(blank);
+    data.forEach(x => { const th = h('th', '', COUL[x.s]); th.scope = 'col'; hd.appendChild(th); });
+    const thd = h('thead'); thd.appendChild(hd); t.appendChild(thd);
+    const tb = h('tbody');
+    [['Visites', x => x.v], ['Vers l’application', x => x.a], ['Contacts', x => x.k]].forEach(([lbl, f]) => {
+      const tr = h('tr'), th = h('th', '', lbl); th.scope = 'row'; tr.appendChild(th);
+      const vals = data.map(f);
+      data.forEach((x, i) => tr.appendChild(h('td', vals[i] > vals[1 - i] ? 'mieux' : '', fr(vals[i]))));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); c.appendChild(t);
+    const np = passages('auto', ds) + passages('cm', ds), totAll = sum(ds.map(d => perDay('all')[d] || 0));
+    if (np) c.appendChild(h('p', 'note', fr(np) + ' visiteur' + (np > 1 ? 's ont' : ' a') + ' vu les deux : ils comptent une seule fois dans le total de ' + fr(totAll) + '.'));
+  }
+
+  function quandCarte(ds) {
+    const c = $('#quand'); c.replaceChildren(h('h2', '', 'Le meilleur moment pour publier'));
+    const set = new Set(ds), j = Array(7).fill(0), hr = Array(24).fill(0); let avecH = false;
+    (D.hits || []).forEach(x => {
+      const g = !x.event && match(x.path || '', site) ? 1 : x.event && site === 'all' && versSite(x.path) ? -1 : 0;
+      if (!g) return;
+      (x.stats || []).forEach(d => {
+        if (!set.has(d.day)) return;
+        const w = (new Date(d.day + 'T00:00:00Z').getUTCDay() + 6) % 7;
+        j[w] += g * (d.daily || 0);
+        if (Array.isArray(d.hourly)) { avecH = true; d.hourly.forEach((v, i) => { if (i < 24) hr[i] += g * (v || 0); }); }
+      });
+    });
+    j.forEach((v, i) => { j[i] = Math.max(0, v); });
+    hr.forEach((v, i) => { hr[i] = Math.max(0, v); });
+    if (!sum(j)) { c.appendChild(h('p', 'empty', 'Pas encore de visite sur cette période.')); return; }
+
+    const bj = j.indexOf(Math.max(...j)), bh = hr.indexOf(Math.max(...hr));
+    const capJ = JOURS_L[bj][0].toUpperCase() + JOURS_L[bj].slice(1);
+    c.appendChild(h('p', 'moment', capJ + (avecH && sum(hr) ? ', vers ' + bh + ' h' : '')));
+
+    const mxJ = Math.max(1, ...j), bars = h('div', 'semaine-bars');
+    bars.setAttribute('role', 'img');
+    bars.setAttribute('aria-label', 'Visites par jour de la semaine, maximum le ' + JOURS_L[bj]);
+    j.forEach((v, i) => {
+      const b = h('span', 'by' + (i === bj && v > 0 ? ' top' : v ? '' : ' vide'));
+      b.style.height = (v > 0 ? Math.max(8, Math.round(v / mxJ * 100)) : 4) + '%';
+      b.style.animationDelay = (i * 0.06).toFixed(2) + 's';
+      bars.appendChild(b);
+    });
+    const lbls = h('div', 'semaine-lbls');
+    JOURS.forEach((l, i) => lbls.appendChild(h('span', i === bj ? 'top' : '', l)));
+    c.appendChild(bars); c.appendChild(lbls);
+
+    if (avecH && sum(hr)) {
+      c.appendChild(h('h3', 'mini-t', 'Par heure'));
+      const W = 300, H = 68, mxH = Math.max(1, ...hr), bw = W / 24;
+      const svg = el('svg', { class: 'mini', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Visites par heure, pic vers ' + bh + ' h' });
+      hr.forEach((x, i) => {
+        const hh = Math.max(x ? 3 : 1.5, (H - 18) * x / mxH);
+        const r = el('rect', { x: (i * bw + bw * 0.14).toFixed(1), y: (H - 16 - hh).toFixed(1), width: (bw * 0.72).toFixed(1), height: hh.toFixed(1), rx: 2, class: 'bar ' + (i === bh && x ? 'top' : x ? '' : 'vide') });
+        r.style.animationDelay = (i * 0.02).toFixed(2) + 's';
+        svg.appendChild(r);
+        if (i % 6 === 0) svg.appendChild(el('text', { x: (i * bw).toFixed(1), y: H - 3, class: 'ax' }, i + ' h'));
+      });
+      c.appendChild(svg);
+    }
+  }
+
+  function listsCarte() {
+    const c = $('#lists'); c.replaceChildren();
+    const tete = h('div', 'tete');
+    tete.appendChild(h('h2', '', 'Pays et appareils'));
+    tete.appendChild(h('span', 'note', '90 derniers jours'));
+    c.appendChild(tete);
+    const locs = siteList('locations').filter(x => x.count > 0);
+    const devs = siteList('sizes').filter(x => x.count > 0);
+    if (!locs.length && !devs.length) { c.appendChild(h('p', 'empty', 'Pas encore de données.')); return; }
+
+    const g = h('div', 'pays-grille');
+    const colL = h('div', 'pays-col');
+    if (!locs.length) colL.appendChild(h('p', 'autre', 'Pas de pays'));
+    else {
+      const ttL = sum(locs.map(x => x.count)), top2 = locs.slice(0, 2), resteL = sum(locs.slice(2).map(x => x.count));
+      top2.forEach(x => { const p = h('p'); p.appendChild(h('span', '', lab('locations', x))); p.appendChild(h('strong', '', pct(x.count, ttL) + ' %')); colL.appendChild(p); });
+      if (resteL > 0) { const p = h('p', 'autre'); p.appendChild(h('span', '', 'Autres')); p.appendChild(h('strong', '', pct(resteL, ttL) + ' %')); colL.appendChild(p); }
+    }
+    const colD = h('div', 'pays-col');
+    if (!devs.length) colD.appendChild(h('p', 'autre', 'Pas d’appareil'));
+    else {
+      const ttD = sum(devs.map(x => x.count)), top2D = devs.slice(0, 2), resteD = sum(devs.slice(2).map(x => x.count));
+      top2D.forEach(x => { const p = h('p'); p.appendChild(h('span', '', x.id)); p.appendChild(h('strong', '', pct(x.count, ttD) + ' %')); colD.appendChild(p); });
+      if (resteD > 0) { const p = h('p', 'autre'); p.appendChild(h('span', '', 'Autres')); p.appendChild(h('strong', '', pct(resteD, ttD) + ' %')); colD.appendChild(p); }
+    }
+    g.appendChild(colL); g.appendChild(colD); c.appendChild(g);
+  }
+
+  /* ---------- Cartes : ONGLET VIDÉOS ---------- */
+  function videosCarte(animer) {
+    const c = $('#videos'); c.replaceChildren();
+    const V = videos();
+    if (!V.length) {
+      c.appendChild(h('h2', 'grand', 'Aucune vidéo suivie'));
+      c.appendChild(h('p', 'empty', 'Crée un lien juste en dessous et place-le dans ta bio ou ta description pour mesurer chaque vidéo.'));
+      return;
+    }
+    const top = V[0];
+    c.appendChild(h('h2', 'grand', '« ' + top.titre + ' » marche le mieux.'));
+    c.appendChild(h('p', 'sous-t', top.c > 0 ? 'Fais une suite : c’est la vidéo qui amène le plus de contacts.' : 'C’est ta vidéo la plus visitée sur la période.'));
+
+    const mx = Math.max(1, ...V.map(x => x.v));
+    const ol = h('ol', 'vliste');
+    V.slice(0, 8).forEach((x, i) => {
+      const li = h('li');
+      const t = h('div', 'vitem-tete');
+      const left = h('span');
+      left.appendChild(h('strong', '', x.titre));
+      left.appendChild(h('span', 'vmeta', x.reseau + ' · ' + x.vitrine));
+      const right = h('span', 'vn');
+      const nv = h('strong'); compte(nv, x.v, 'vid' + i, '', 0, animer);
+      right.appendChild(nv); right.appendChild(h('span', '', 'visite' + (x.v > 1 ? 's' : '')));
+      t.appendChild(left); t.appendChild(right);
+      const piste = h('div', 'piste fine');
+      const bx = h('span', 'bx ' + (i === 0 ? 'green reflet' : 'navy'));
+      bx.style.width = (x.v > 0 ? Math.max(4, x.v / mx * 100) : 0) + '%';
+      bx.style.animationDelay = (i * 0.1).toFixed(2) + 's';
+      piste.appendChild(bx);
+      const st = h('p', 'vstats');
+      st.appendChild(h('strong', '', fr(x.a)));
+      st.appendChild(document.createTextNode(' vers l’application, '));
+      st.appendChild(h('strong', '', fr(x.c)));
+      st.appendChild(document.createTextNode(' contact' + (x.c > 1 ? 's' : '')));
+      li.appendChild(t); li.appendChild(piste); li.appendChild(st);
+      ol.appendChild(li);
+    });
+    c.appendChild(ol);
+  }
+
+  function videoFormCarte() {
+    const c = $('#video-form');
+    /* Ne jamais effacer un champ en cours de saisie (règle README maquette-v2) */
+    if (c.querySelector('input')) return;
+    c.replaceChildren(h('h2', '', 'Suivre une nouvelle vidéo'), h('p', 'sous-t', 'Ce nom te sert de repère : il apparaît seulement dans le lien, pas sur ta vidéo.'));
+    const f = h('div', 'champ-stack');
+    const lNom = h('label', '', 'Nom de la vidéo');
+    const iNom = document.createElement('input');
+    iNom.type = 'text'; iNom.maxLength = 40; iNom.autocomplete = 'off'; iNom.placeholder = 'Ex. facture en 20 secondes'; iNom.value = CREA.n;
+    lNom.appendChild(iNom); f.appendChild(lNom);
+
+    const deux = h('div', 'champ-deux');
+    const sel = (lbl, opts, val, on) => {
+      const l = h('label', '', lbl), s = document.createElement('select');
+      opts.forEach(([v, t]) => { const o = h('option', '', t); o.value = v; s.appendChild(o); });
+      s.value = val; s.addEventListener('change', () => { on(s.value); maj(); });
+      l.appendChild(s); deux.appendChild(l);
+    };
+    sel('Réseau', RS.filter(x => !/whatsapp|google/.test(x[0])).map(x => [x[0], x[1]]), CREA.r, v => { CREA.r = v; });
+    sel('Vitrine', [['auto', 'Auto-Manag'], ['cm', 'Coach-Mass']], CREA.v, v => { CREA.v = v; });
+    f.appendChild(deux);
+
+    const preview = h('p', 'apercu-lien'); preview.setAttribute('aria-live', 'polite');
+    const bt = h('button', 'btn-prim', 'Copier le lien'); bt.type = 'button';
+    let url = '';
+    const maj = () => {
+      const n = slug(CREA.n).slice(0, 39 - CREA.r.length).replace(/-+$/, '');
+      url = n && !GEN.has(n) ? URL_V[CREA.v] + '?ref=' + CREA.r + '-' + n : '';
+      preview.textContent = url ? '…/?ref=' + CREA.r + '-' + n : 'Écris un nom pour voir le lien.';
+      preview.title = url;
+      bt.disabled = !url;
+    };
+    iNom.addEventListener('input', () => { CREA.n = iNom.value; bt.classList.remove('ok'); bt.textContent = 'Copier le lien'; maj(); });
+    bt.onclick = async () => {
+      if (!url) return;
+      try {
+        await navigator.clipboard.writeText(url);
+        bt.classList.add('ok');
+        bt.replaceChildren(h('span', 'coche', 'Lien copié ✓'));
+      } catch (e) { bt.textContent = 'Copie impossible'; }
+      clearTimeout(lienCopieTimer);
+      lienCopieTimer = setTimeout(() => { bt.classList.remove('ok'); bt.textContent = 'Copier le lien'; }, 2200);
+    };
+    f.appendChild(preview); f.appendChild(bt);
+    c.appendChild(f);
+    maj();
+  }
+
+  /* ---------- Cartes : ONGLET OUTILS ---------- */
+  function outilVitrineCarte() {
+    const c = $('#outil-vitrine'); c.replaceChildren(h('h2', 'grand', 'Pour quelle vitrine ?'));
+    const g = h('div', 'choix-grille');
+    [['auto', 'Auto-Manag'], ['cm', 'Coach-Mass']].forEach(([v, lbl]) => {
+      const b = h('button', 'choix-btn', lbl); b.type = 'button';
+      b.setAttribute('aria-pressed', String(outilVitrine === v));
+      b.onclick = () => {
+        if (outilVitrine === v) return;
+        outilVitrine = v; copieCanal = null;
+        outilVitrineCarte(); qrCarte(true); liensCarte(); reglagesCarte();
+      };
+      g.appendChild(b);
+    });
+    c.appendChild(g);
+  }
+
+  function qrCarte(animerPop = false) {
+    const c = $('#qrcodes');
+    if (typeof QR === 'undefined') { c.hidden = true; return; }
+    c.hidden = false;
+    c.replaceChildren(h('h2', '', 'QR code à imprimer'), h('p', 'sous-t', 'Un code par support, pour savoir lequel marche.'));
+    const g = h('div', 'choix-grille');
+    QR_SUPPORTS.forEach(([id, lbl]) => {
+      const b = h('button', 'choix-btn', lbl); b.type = 'button';
+      b.setAttribute('aria-pressed', String(qrSupport === id));
+      b.onclick = () => { if (qrSupport === id) return; qrSupport = id; qrCarte(true); };
+      g.appendChild(b);
+    });
+    c.appendChild(g);
+
+    const sLbl = (QR_SUPPORTS.find(x => x[0] === qrSupport) || QR_SUPPORTS[0])[1];
+    const url = URL_V[outilVitrine] + '?ref=' + qrSupport;
+    const legende = COUL[outilVitrine] + ' KVES · ' + sLbl;
+    const fichier = 'kves-qr-' + outilVitrine + '-' + qrSupport + '.png';
+
+    const bloc = h('div', 'qr-bloc');
+    const cadre = h('div', 'qr-cadre' + (animerPop && !estCalme() ? ' pop' : ''));
+    const img = document.createElement('img');
+    const balaie = h('span', 'balaie'); balaie.setAttribute('aria-hidden', 'true');
+    const info = h('div', 'qr-info');
+    info.appendChild(h('p', 'qr-titre', COUL[outilVitrine] + ' KVES'));
+    info.appendChild(h('p', 'qr-sub', sLbl));
+    const dl = h('a', 'btn-prim', 'Télécharger');
+    try {
+      const data = QR.dataUrl(url, 1024, legende);
+      img.src = data; img.alt = 'QR code ' + legende;
+      dl.href = data; dl.download = fichier;
+      cadre.appendChild(img); cadre.appendChild(balaie);
+    } catch (e) {
+      cadre.textContent = 'Aperçu indisponible.';
+      dl.hidden = true;
+    }
+    info.appendChild(dl);
+    bloc.appendChild(cadre); bloc.appendChild(info);
+    c.appendChild(bloc);
+  }
+
+  function liensCarte() {
+    const c = $('#liens');
+    c.replaceChildren(h('h2', '', 'Liens à partager'), h('p', 'sous-t', 'Touche un canal pour copier son lien (' + COUL[outilVitrine] + ').'));
+    const ul = h('ul', 'liens-liste');
+    const liste = liensTous ? RS : RS.slice(0, 6);
+    liste.forEach(([cle, nom, court]) => {
+      const li = h('li'), u = URL_V[outilVitrine] + court;
+      const b = h('button'); b.type = 'button';
+      b.appendChild(h('span', 'ln', nom));
+      const etat = h('span', 'act' + (copieCanal === cle ? ' ok' : ''));
+      etat.textContent = copieCanal === cle ? 'Copié ✓' : 'Copier';
+      if (copieCanal === cle) etat.classList.add('coche');
+      b.appendChild(etat);
+      b.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(u);
+          copieCanal = cle;
+          liensCarte();
+          clearTimeout(copieCanalTimer);
+          copieCanalTimer = setTimeout(() => { copieCanal = null; liensCarte(); }, 2000);
+        } catch (e) { etat.textContent = 'Échec'; }
+      };
+      li.appendChild(b); ul.appendChild(li);
+    });
+    c.appendChild(ul);
+    const plus = h('button', 'btn-sec liens-plus', liensTous ? 'Réduire la liste' : 'Voir les ' + (RS.length - 6) + ' autres canaux');
+    plus.type = 'button';
+    plus.onclick = () => { liensTous = !liensTous; liensCarte(); };
+    c.appendChild(plus);
+  }
+
+  function reglagesCarte() {
+    const c = $('#reglages');
+    c.replaceChildren(h('h2', '', 'Réglages'));
+
+    const mkCheck = (lbl, checked, onChange) => {
+      const l = h('label', 'reglage-row');
+      l.appendChild(h('span', '', lbl));
+      const i = document.createElement('input'); i.type = 'checkbox'; i.checked = checked;
+      i.addEventListener('change', () => onChange(i.checked));
+      l.appendChild(i); c.appendChild(l);
+    };
+    const skipOn = (() => { try { return localStorage.getItem('skipgc') === 't'; } catch (e) { return false; } })();
+    mkCheck('Ne pas compter mes visites sur cet appareil', skipOn, on => {
+      try { on ? localStorage.setItem('skipgc', 't') : localStorage.removeItem('skipgc'); } catch (e) {}
+    });
+    mkCheck('Animations', animePref, on => {
+      animePref = on;
+      try { on ? localStorage.removeItem(ANIME_KEY) : localStorage.setItem(ANIME_KEY, '0'); } catch (e) {}
+      appliquerCalme();
+      draw(false);
+    });
+    mkCheck('Affichage sombre', estSombre(), on => { majTheme(on); });
+
+    const csv = h('button', 'reglage-btn'); csv.type = 'button';
+    csv.appendChild(document.createTextNode('Télécharger les chiffres pour Excel'));
+    csv.appendChild(h('small', '', periodeLabel()));
+    csv.onclick = telechargerCsv;
+    c.appendChild(csv);
+
+    if (!oubliConfirme) {
+      const ob = h('button', 'reglage-btn danger', 'Oublier la phrase secrète sur cet appareil'); ob.type = 'button';
+      ob.onclick = () => { oubliConfirme = true; reglagesCarte(); };
+      c.appendChild(ob);
+    } else {
+      const box = h('div', 'confirm-box ouvre'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Confirmation');
+      box.appendChild(h('p', 'confirm-t', 'Oublier la phrase secrète ?'));
+      box.appendChild(h('p', 'confirm-d', 'Tu devras la saisir de nouveau pour voir tes chiffres ici.'));
+      const act = h('div', 'confirm-act');
+      const an = h('button', 'btn-sec', 'Annuler'); an.type = 'button';
+      an.onclick = () => { oubliConfirme = false; reglagesCarte(); };
+      const ok = h('button', 'btn-danger', 'Oui, oublier'); ok.type = 'button';
+      ok.onclick = () => { try { sessionStorage.removeItem(MEM); localStorage.removeItem(MEM); } catch (e) {} location.reload(); };
+      act.appendChild(an); act.appendChild(ok); box.appendChild(act); c.appendChild(box);
+    }
+  }
+
+  /* ---------- Observation des cartes visibles (pause hors écran) ---------- */
+  let VUE = null;
+  function observer() {
+    if (estCalme() || !('IntersectionObserver' in window)) {
+      document.querySelectorAll('.card').forEach(x => x.classList.add('vu'));
+      return;
+    }
+    document.documentElement.classList.add('anime');
+    if (!VUE) {
+      VUE = new IntersectionObserver(L => L.forEach(x => {
+        x.target.classList.toggle('vu', x.isIntersecting);
+      }), { rootMargin: '0px 0px -20px 0px' });
+    }
+    document.querySelectorAll('.card').forEach(x => VUE.observe(x));
+  }
+
+  /* ---------- Rendu principal ---------- */
+  function draw(silencieux = false) {
+    $('#sel-site').value = site;
+    $('#sel-range').value = String(range);
+    const animer = !silencieux && !estCalme();
+    const ds = days(range), m = perDay(site), vals = ds.map(d => m[d] || 0), tot = sum(vals);
+    const prevDs = days(range * 2).slice(0, range), prev = sum(prevDs.map(d => m[d] || 0));
+    const m1 = perDay('all'), j1 = Object.keys(m1).filter(d => m1[d]).sort()[0], avant = !!j1 && prevDs[0] >= j1;
+    const src = sources(), ct = contacts(site, ds), ap = appli(site, ds);
+
+    if (animer) relancerAnim();
+    else document.body.classList.remove('anim-on');
+
+    entete();
+    if (onglet === 'resume') {
+      heroCarte({ ds, tot, prev, avant, src, ct, ap, vals, animer });
+      cheminCarte(tot, ct, ap, animer);
+      courbeCarte(ds);
+      objectifCarte(animer);
+    } else if (onglet === 'provenance') {
+      sourcesCarte(src, animer);
+      compareCarte(ds);
+      quandCarte(ds);
+      listsCarte();
+    } else if (onglet === 'videos') {
+      videosCarte(animer);
+      videoFormCarte();
+    } else {
+      outilVitrineCarte();
+      qrCarte(false);
+      liensCarte();
+      reglagesCarte();
+    }
+    observer();
+  }
+
+  /* ---------- Déverrouillage initial ---------- */
+  $('#attente').hidden = true;
+  $('#onglets').hidden = false;
+  $('#ctl').hidden = onglet === 'outils';
+  $('#onglets').style.setProperty('--tab-i', String(TABS.indexOf(onglet)));
+  $('#onglets').querySelectorAll('[role="tab"]').forEach(b => {
+    const actif = b.dataset.tab === onglet;
+    b.setAttribute('aria-selected', String(actif));
+    b.tabIndex = actif ? 0 : -1;
+  });
+  TABS.forEach(t => { $('#panel-' + t).hidden = t !== onglet; });
+  draw(false);
+
+  /* ---------- Actualisation (auto silencieuse toutes les 3 min) ---------- */
+  let dernier = Date.now(), occupe = false;
+  async function actualiser(auto = false) {
+    if (occupe) return;
+    occupe = true; dernier = Date.now();
+    const bt = $('#actu'); bt.classList.add('tourne');
+    if (!auto) $('#maj').textContent = 'Lecture…';
+    try {
+      const E = await brut();
+      if (E && E.ct && E.ct !== CT && PW) {
+        const d = await dechiffrer(E, PW); CT = E.ct;
+        if (d && d.updated) { D = d; draw(auto); } else entete();
+      } else if (E && !E.ct && E.updated && E.updated !== D.updated) {
+        D = E; draw(auto);
+      } else entete();
+    } catch (e) { entete(); }
+    setTimeout(() => bt.classList.remove('tourne'), 450);
+    occupe = false;
+  }
+  $('#actu').addEventListener('click', () => actualiser(false));
+  addEventListener('resize', () => { if (onglet === 'resume') ajusterFlux(); });
+  setInterval(() => { if (!document.hidden) actualiser(true); }, 180000);
+  setInterval(() => { if (!document.hidden) entete(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - dernier > 60000) actualiser(true); });
 })();

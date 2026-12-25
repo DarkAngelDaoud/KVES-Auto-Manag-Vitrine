@@ -22,7 +22,7 @@ Tableau de bord des visites (les deux vitrines, filtre Tout / Auto-Manag / Coach
    Fiche Google      : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/g
    QR code de l'appli : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/q
    Partage de l'appli : https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/p
-   Chaque lien ouvre la vitrine et la compte dans le bloc « Réseaux sociaux » du tableau de bord.
+   Chaque lien ouvre la vitrine et la compte dans le bloc « Réseaux sociaux » du tableau de bord (sauf /q et /p, classés dans « QR codes, vidéos et appli »).
    Le partage affiche une carte avec l'image img/apercu.jpg, le titre et la description de la vitrine.
    WhatsApp et Snapchat ne disent jamais d'où vient le visiteur : sans lien court, la visite compte en « Accès direct ».
 

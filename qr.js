@@ -65,8 +65,8 @@ const QR=(()=>{
   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);
   const inFinder=(x,y)=>(x<8&&y<8)||(x>=n-8&&y<8)||(x<8&&y>=n-8);
   ctx.fillStyle=navy;
-  m.forEach((row,y)=>row.forEach((c,x)=>{if(!c||inFinder(x,y))return;rr(ctx,(x+q)*scale,(y+q)*scale,scale+0.2,scale+0.2,scale*0.26)}));
-  [[0,0],[n-7,0],[0,n-7]].forEach(([x,y])=>{const X=(x+q)*scale,Y=(y+q)*scale;ctx.fillStyle=navy;rr(ctx,X,Y,7*scale,7*scale,1.2*scale);ctx.fillStyle='#fff';rr(ctx,X+scale,Y+scale,5*scale,5*scale,0.7*scale);ctx.fillStyle=deep;rr(ctx,X+2*scale,Y+2*scale,3*scale,3*scale,0.7*scale)});
+  m.forEach((row,y)=>row.forEach((c,x)=>{if(!c||inFinder(x,y))return;rr(ctx,(x+q)*scale,(y+q)*scale,scale+0.35,scale+0.35,scale*0.08)}));
+  [[0,0],[n-7,0],[0,n-7]].forEach(([x,y])=>{const X=(x+q)*scale,Y=(y+q)*scale;ctx.fillStyle=navy;rr(ctx,X,Y,7*scale,7*scale,0.5*scale);ctx.fillStyle='#fff';rr(ctx,X+scale,Y+scale,5*scale,5*scale,0.35*scale);ctx.fillStyle=deep;rr(ctx,X+2*scale,Y+2*scale,3*scale,3*scale,0.3*scale)});
   if(label){ctx.fillStyle=navy;ctx.font=`700 ${Math.round(size*0.036)}px system-ui, -apple-system, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,size/2,size+padB*0.35)}
   return cv.toDataURL('image/png');
  }
