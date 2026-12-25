@@ -326,11 +326,19 @@
     node.textContent = frd(0, dec) + suf;
     rafIds[cle] = requestAnimationFrame(pas);
   }
-  function relancerAnim() {
-    document.body.classList.remove('anim-on');
-    if (estCalme()) return;
-    void document.body.offsetWidth;
-    document.body.classList.add('anim-on');
+  function majAnimClasses(entree) {
+    if (estCalme()) {
+      document.body.classList.remove('anim-entree', 'anim-boucle');
+      return;
+    }
+    document.body.classList.add('anim-boucle');
+    if (entree) {
+      document.body.classList.remove('anim-entree');
+      void document.body.offsetWidth;
+      document.body.classList.add('anim-entree');
+    } else {
+      document.body.classList.remove('anim-entree');
+    }
   }
 
   /* ---------- En-tête ---------- */
@@ -350,10 +358,9 @@
     bt.title = 'Dernière mise à jour : ' + new Date(D.updated).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Casablanca' });
   }
 
-  /* ---------- Export CSV autonome (réutilisé dans Outils > Réglages et le tableau) ---------- */
+  /* ---------- Export CSV autonome (toujours les deux vitrines) ---------- */
   function periodeLabel() {
-    const sTxt = (SITES.find(x => x[0] === site) || SITES[0])[1].toLowerCase();
-    return range + ' derniers jours, ' + sTxt;
+    return range + ' derniers jours, les deux vitrines';
   }
   function telechargerCsv() {
     const ds = days(range), a = perDay('auto'), c = perDay('cm');
@@ -385,6 +392,7 @@
     draw(false);
     observer();
     if (id === 'resume') ajusterFlux();
+    window.scrollTo(0, 0);
   }
 
   $('#onglets').addEventListener('click', ev => {
@@ -406,13 +414,13 @@
 
   /* ---------- Cartes : ONGLET RÉSUMÉ ---------- */
   function heroSvg(vals) {
-    const W = 330, H = 74, pad = 8, n = vals.length;
+    const W = 600, H = 74, pad = 8, n = vals.length;
     const pts = n >= 2
-      ? vals.map((v, i) => [i / (n - 1) * (W - 12), (H - pad) - v / Math.max(1, ...vals) * (H - pad * 2)])
-      : [[0, H - pad], [W - 12, H - pad]];
+      ? vals.map((v, i) => [i / (n - 1) * (W - 14), (H - pad) - v / Math.max(1, ...vals) * (H - pad * 2)])
+      : [[0, H - pad], [W - 14, H - pad]];
     const dLine = 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
     const last = pts[pts.length - 1];
-    const svg = el('svg', { class: 'hero-svg', viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' });
+    const svg = el('svg', { class: 'hero-svg', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
     svg.appendChild(el('path', { class: 'aire', d: dLine + ` V${H} H0 Z` }));
     svg.appendChild(el('path', { class: 'trace', pathLength: '1', d: dLine }));
     svg.appendChild(el('circle', { class: 'phare', cx: last[0].toFixed(1), cy: last[1].toFixed(1), r: '6' }));
@@ -426,9 +434,8 @@
     c.appendChild(heroSvg(vals));
     c.appendChild(h('p', 'hero-lbl', 'À retenir'));
 
-    const best = src.find(x => x.fam !== 'direct');
-    const cr = contactsParCanal();
-    const topContact = src.filter(x => x.fam !== 'direct').map(x => ({ nom: x.nom, c: cr[x.cle] || 0, n: x.count })).sort((a, b) => b.c - a.c || b.n - a.n)[0];
+    /* Source en tête des VISITES (correction revue Claude 6510910137 : cohérent avec le libellé) */
+    const best = src.find(x => x.fam === 'social') || src.find(x => x.fam !== 'direct');
     const dPct = avant && prev ? Math.round((tot - prev) / prev * 100) : null;
 
     let titre = 'Pas encore de visite sur cette période.';
@@ -437,7 +444,7 @@
       titre = 'Encore peu de visites : ces chiffres donnent une idée.';
       desc = fr(tot) + ' visite' + (tot > 1 ? 's' : '') + ' en ' + range + ' jours' + (best ? ', surtout via ' + best.nom : '') + '.';
     } else if (tot >= PEU) {
-      const mSource = (topContact && topContact.c > 0 ? topContact.nom : best ? best.nom : '');
+      const mSource = best ? best.nom : '';
       if (dPct != null && dPct >= 10) titre = 'Tes visites progressent' + (mSource ? ', surtout grâce à ' + mSource : '') + '.';
       else if (dPct != null && dPct <= -10) titre = 'Tes visites baissent cette période.';
       else titre = 'Tes visites restent stables' + (mSource ? ' (' + mSource + ' en tête)' : '') + '.';
@@ -493,7 +500,7 @@
     });
   }
 
-  function cheminCarte(tot, ct, ap, animer) {
+  function cheminCarte(ds, tot, ct, ap, animer) {
     const c = $('#chemin');
     c.replaceChildren(h('h2', '', 'Le chemin de tes visiteurs'));
     if (!tot) { c.appendChild(h('p', 'empty', 'Pas encore de visite sur cette période.')); return; }
@@ -530,11 +537,12 @@
 
     const tauxCtTot = tot ? Math.min(100, ct.n / tot * 100) : 0;
     const tauxApTot = ap.taux == null ? null : Math.min(100, ap.taux);
-    const fmtRate = v => v == null ? 'depuis le 19 déc.' : frd(v, v > 0 && v < 10 ? 1 : 0) + ' sur 100';
+    const avantAp = ds[0] < DEB_APPLI;
+    const fmtRate = (v, noteAp = false) => v == null ? 'depuis le 19 déc.' : frd(v, v > 0 && v < 10 ? 1 : 0) + ' sur 100' + (noteAp && avantAp ? ' (depuis le 19 déc.)' : '');
     const liste = h('div', 'chemin-liste');
     const items = [
       ['Visitent la vitrine', null, tot, 100, 'navy'],
-      ['Ouvrent l’application', fmtRate(tauxApTot), ap.n, tauxApTot || 0, 'green'],
+      ['Ouvrent l’application', fmtRate(tauxApTot, true), ap.n, tauxApTot || 0, 'green'],
       ['T’écrivent', fmtRate(tauxCtTot), ct.n, tauxCtTot, 'green']
     ];
     items.forEach(([lbl, rt, val, width, col], idx) => {
@@ -570,10 +578,10 @@
         }))
       };
     }
-    /* 90 jours affichés par semaine (13 semaines, règle README maquette-v2) */
-    const pts = [];
-    for (let i = 0; i < ds.length; i += 7) {
-      const chunk = ds.slice(i, i + 7);
+    /* 13 semaines complètes de 7 jours (91 j) pour éviter une dernière semaine tronquée à 6 j (revue Claude 6510910137) */
+    const wDs = days(91), pts = [];
+    for (let i = 0; i < wDs.length; i += 7) {
+      const chunk = wDs.slice(i, i + 7);
       const last = chunk[chunk.length - 1];
       const lbl = new Date(last + 'T00:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
       pts.push({
@@ -606,6 +614,7 @@
       const p = pts[i] || pts[dernier];
       const lib = i === dernier ? (s.sem ? 'Cette semaine' : 'Aujourd’hui') : p.court;
       bv.replaceChildren(document.createTextNode(lib + ' : '), h('strong', '', fr(p.val)));
+      graph.querySelectorAll('.barre-btn').forEach((btn, idx) => { btn.tabIndex = idx === i ? 0 : -1; });
       graph.querySelectorAll('.by').forEach((elB, idx) => {
         elB.classList.toggle('sel', idx === i && i !== dernier);
       });
@@ -619,10 +628,11 @@
 
     const graph = h('div', 'graph');
     graph.setAttribute('role', 'group');
-    graph.setAttribute('aria-label', s.titre + ' sur ' + range + ' jours');
+    graph.setAttribute('aria-label', s.titre + ' sur ' + (s.sem ? '13 semaines' : range + ' jours'));
     pts.forEach((p, i) => {
       const bt = h('button', 'barre-btn');
       bt.type = 'button';
+      bt.tabIndex = i === selBar ? 0 : -1;
       bt.setAttribute('aria-label', p.long + ' : ' + fr(p.val) + ' visite' + (p.val > 1 ? 's' : ''));
       const bar = h('span', 'by' + (p.val === 0 ? ' vide' : i === maxI ? ' max' : i === dernier ? ' now' : ''));
       bar.style.height = (p.val > 0 ? Math.max(4, Math.round(p.val / max * 100)) : 2) + '%';
@@ -743,7 +753,7 @@
   }
   function objectifCarte(animer = true) {
     const c = $('#objectif');
-    if (EDIT && c.querySelector('form') && c.contains(document.activeElement)) return;
+    if (EDIT && c.querySelector('form')) return;
     c.replaceChildren();
     const now = new Date(), moisNom = now.toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
     const tete = h('div', 'tete');
@@ -791,9 +801,15 @@
     const c = $('#sources'); c.replaceChildren();
     const cr = contactsParCanal();
     const rows = src.map(x => ({ ...x, c: cr[x.cle] || 0 }));
-    const best = rows.find(x => x.fam !== 'direct');
+    /* Se limiter aux réseaux sociaux pour le conseil « Publie d'abord sur… » (revue Claude 6510910137) */
+    const best = rows.find(x => x.fam === 'social');
+    const maxContacts = Math.max(0, ...rows.map(x => x.c));
+    const aussiContacts = !!(best && best.c > 0 && best.c >= maxContacts);
+    const perTxt = refsPeriode ? range + ' derniers jours' : '90 derniers jours';
     c.appendChild(h('h2', 'grand', best ? 'Publie d’abord sur ' + best.nom + '.' : 'D’où viennent tes visiteurs ?'));
-    c.appendChild(h('p', 'sous-t', best ? 'C’est le canal qui t’amène le plus de visites' + (best.c ? ' et de contacts' : '') + ' (' + (refsPeriode ? range + ' derniers jours' : '90 derniers jours') + ').' : 'Visites et contacts par canal · ' + (refsPeriode ? range + ' derniers jours' : '90 derniers jours')));
+    c.appendChild(h('p', 'sous-t', best
+      ? 'C’est le réseau qui t’amène le plus de visites' + (aussiContacts ? ' et de contacts' : '') + ' (' + perTxt + ').'
+      : 'Visites et contacts par canal · ' + perTxt));
     if (!rows.length) { c.appendChild(h('p', 'empty', 'Pas encore de provenance sur cette période. Partage tes liens courts dans l’onglet Outils.')); return; }
 
     const mx = Math.max(1, ...rows.map(x => x.count));
@@ -1172,13 +1188,12 @@
     const m1 = perDay('all'), j1 = Object.keys(m1).filter(d => m1[d]).sort()[0], avant = !!j1 && prevDs[0] >= j1;
     const src = sources(), ct = contacts(site, ds), ap = appli(site, ds);
 
-    if (animer) relancerAnim();
-    else document.body.classList.remove('anim-on');
+    majAnimClasses(animer);
 
     entete();
     if (onglet === 'resume') {
       heroCarte({ ds, tot, prev, avant, src, ct, ap, vals, animer });
-      cheminCarte(tot, ct, ap, animer);
+      cheminCarte(ds, tot, ct, ap, animer);
       courbeCarte(ds);
       objectifCarte(animer);
     } else if (onglet === 'provenance') {
