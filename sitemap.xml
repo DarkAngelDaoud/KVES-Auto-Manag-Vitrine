@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/</loc><lastmod>2026-12-21</lastmod></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <image:image><image:loc>https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/img/apercu.jpg</image:loc></image:image>
+    <image:image><image:loc>https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/img/facture.jpg</image:loc></image:image>
+    <image:image><image:loc>https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/img/ech.jpg</image:loc></image:image>
+    <image:image><image:loc>https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/img/home.jpg</image:loc></image:image>
+    <image:image><image:loc>https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/img/relance.jpg</image:loc></image:image>
+    <image:image><image:loc>https://darkangeldaoud.github.io/KVES-Auto-Manag-Vitrine/img/sombre.jpg</image:loc></image:image>
+  </url>
 </urlset>
