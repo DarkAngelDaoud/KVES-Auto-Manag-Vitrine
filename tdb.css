@@ -89,10 +89,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   flex-wrap: wrap;
   gap: 10px;
 }
-.marque { display: flex; align-items: center; gap: 10px; min-width: 0; order: 1; }
-.marque img { width: 104px; height: 37px; object-fit: contain; flex: none; }
-:root[data-theme="dark"] .marque img { background: #FFFFFF; padding: 3px 6px; border-radius: 8px; }
-.top h1 { margin: 0; font-size: 18px; font-weight: 800; color: var(--green-d); letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.1; }
+.marque { display: flex; align-items: center; gap: 12px; min-width: 0; order: 1; }
+.marque-logo { width: 46px; height: 46px; border-radius: 12px; display: block; flex: none; }
+.marque-texte { min-width: 0; }
+.top h1 { margin: 0; font-size: 21px; font-weight: 800; color: var(--navy); letter-spacing: -0.01em; line-height: 1.15; }
+:root[data-theme="dark"] .top h1 { color: #FFFFFF; }
+.marque-sous { margin: 2px 0 0; font-size: 13.5px; color: var(--mute); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .actu {
   order: 2;
@@ -140,8 +142,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   .ctl select { font-size: 15px; padding: 0 10px; }
 }
 @media (max-width: 360px) {
-  .marque img { width: 88px; height: 32px; }
-  .top h1 { font-size: 16px; }
+  .marque { gap: 10px; }
+  .marque-logo { width: 40px; height: 40px; border-radius: 10px; }
+  .top h1 { font-size: 19px; }
+  .marque-sous { display: none; }
   .actu { width: 44px; padding: 0; justify-content: center; }
   .actu #maj { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ctl select { font-size: 12px; padding: 0 4px 0 6px; }
@@ -315,6 +319,11 @@ main {
 
 /* Verrou */
 .verrou { max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+.verrou-tete { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; margin-bottom: 6px; }
+.verrou-logo { width: 64px; height: 64px; border-radius: 16px; display: block; margin-bottom: 4px; }
+.verrou-tete h2 { margin: 0; font-size: 20px; font-weight: 800; color: var(--navy); line-height: 1.2; }
+:root[data-theme="dark"] .verrou-tete h2 { color: #FFFFFF; }
+.verrou-sous { margin: 0; font-size: 14px; color: var(--mute); }
 .verrou label { font-size: 14px; font-weight: 600; }
 .verrou input[type="password"] { height: 48px; padding: 0 12px; border: 1px solid var(--input-line); border-radius: 10px; background: var(--bg); color: var(--text); font-size: 16px; }
 .verrou .mem { font-size: 14px; font-weight: 400; display: flex; gap: 10px; align-items: center; min-height: 44px; }
@@ -695,7 +704,9 @@ svg.mini .ax { fill: var(--mute); font-size: 9px; }
 .confirm-act { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 
 /* Pied de page */
-.bas { text-align: center; font-size: 12.5px; color: var(--mute); margin-top: 18px; padding: 0 8px; }
+.bas { text-align: center; font-size: 12.5px; color: var(--mute); margin-top: 22px; padding: 0 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bas-logo { width: 104px; height: 37px; object-fit: contain; display: block; box-sizing: content-box; }
+:root[data-theme="dark"] .bas-logo { background: #FFFFFF; padding: 4px 8px; border-radius: 8px; }
 .bas p { margin: 0; }
 
 /* ---------- Animations (transform & opacity uniquement ; entrées séparées des boucles) ---------- */
