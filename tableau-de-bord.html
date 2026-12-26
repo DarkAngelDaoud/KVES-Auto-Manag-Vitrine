@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex,nofollow">
-<title>KVES Services &amp; Tech Stat</title>
-<link rel="icon" href="img/kves-stat-192.png">
-<link rel="manifest" href="tableau-de-bord.webmanifest">
-<link rel="apple-touch-icon" href="img/kves-stat-192.png">
+<title>KVES Stat</title>
+<link rel="icon" type="image/svg+xml" href="img/kves-stat.svg?v=2">
+<link rel="icon" type="image/png" sizes="192x192" href="img/kves-stat-192.png?v=2">
+<link rel="manifest" href="tableau-de-bord.webmanifest?v=2">
+<link rel="apple-touch-icon" href="img/kves-stat-192.png?v=2">
 <meta name="theme-color" content="#054571">
 <meta name="apple-mobile-web-app-title" content="KVES Stat">
 <link rel="stylesheet" href="tdb.css">
@@ -18,8 +19,11 @@
 <div class="top-in">
 <div class="top-ligne">
 <div class="marque">
-<img src="img/logo-kves.svg" alt="KVES Services &amp; Tech" width="112" height="39">
-<h1><span class="vh">KVES Services &amp; Tech </span>Stat</h1>
+<img src="img/kves-stat.svg?v=2" alt="" width="46" height="46" class="marque-logo">
+<div class="marque-texte">
+<h1>KVES Stat</h1>
+<p class="marque-sous">Tes visites et tes contacts</p>
+</div>
 </div>
 <div id="ctl" class="ctl" role="group" aria-label="Filtres" hidden>
 <select id="sel-site" aria-label="Vitrine">
@@ -46,7 +50,11 @@
 <p id="attente" class="mute attente">Chargement…</p>
 
 <form id="verrou" class="card verrou" hidden>
-<h2>Statistiques protégées</h2>
+<div class="verrou-tete">
+<img src="img/kves-stat.svg?v=2" alt="" width="64" height="64" class="verrou-logo">
+<h2>KVES Stat</h2>
+<p class="verrou-sous">Entre ta phrase secrète pour voir tes chiffres.</p>
+</div>
 <label for="vpw">Phrase secrète</label>
 <input id="vpw" type="password" autocomplete="current-password" required>
 <label class="mem"><input id="vmem" type="checkbox"> Se souvenir sur cet appareil</label>
@@ -85,6 +93,7 @@
 </section>
 
 <footer class="bas">
+<img src="img/logo-kves.svg" alt="KVES Services &amp; Tech" width="104" height="37" class="bas-logo">
 <p>Données anonymes GoatCounter (sans cookie). Les liens de test (?ref=test…) ne sont pas comptés.</p>
 </footer>
 </main>
