@@ -420,12 +420,24 @@
       : [[0, H - pad], [W - 14, H - pad]];
     const dLine = 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
     const last = pts[pts.length - 1];
+    const wrap = h('div', 'hero-svg-wrap');
     const svg = el('svg', { class: 'hero-svg', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
     svg.appendChild(el('path', { class: 'aire', d: dLine + ` V${H} H0 Z` }));
     svg.appendChild(el('path', { class: 'trace', pathLength: '1', d: dLine }));
-    svg.appendChild(el('circle', { class: 'phare', cx: last[0].toFixed(1), cy: last[1].toFixed(1), r: '6' }));
-    svg.appendChild(el('circle', { class: 'point-fin', cx: last[0].toFixed(1), cy: last[1].toFixed(1), r: '6' }));
-    return svg;
+    wrap.appendChild(svg);
+    const xPct = (last[0] / W * 100).toFixed(2) + '%';
+    const yPct = (last[1] / H * 100).toFixed(2) + '%';
+    const phare = h('span', 'phare');
+    phare.setAttribute('aria-hidden', 'true');
+    phare.style.left = xPct;
+    phare.style.top = yPct;
+    const pt = h('span', 'point-fin');
+    pt.setAttribute('aria-hidden', 'true');
+    pt.style.left = xPct;
+    pt.style.top = yPct;
+    wrap.appendChild(phare);
+    wrap.appendChild(pt);
+    return wrap;
   }
 
   function heroCarte({ ds, tot, prev, avant, src, ct, ap, vals, animer }) {
@@ -434,8 +446,8 @@
     c.appendChild(heroSvg(vals));
     c.appendChild(h('p', 'hero-lbl', 'À retenir'));
 
-    /* Source en tête des VISITES (correction revue Claude 6510910137 : cohérent avec le libellé) */
-    const best = src.find(x => x.fam === 'social') || src.find(x => x.fam !== 'direct');
+    /* Source en tête des VISITES (toutes sources non directes : cohérent avec le libellé) */
+    const best = src.find(x => x.fam !== 'direct');
     const dPct = avant && prev ? Math.round((tot - prev) / prev * 100) : null;
 
     let titre = 'Pas encore de visite sur cette période.';
@@ -624,7 +636,10 @@
       c.appendChild(h('p', 'empty', 'Pas encore de visite sur cette période.'));
       return;
     }
-    c.appendChild(h('p', 'sous-t', 'Glisse ton doigt sur les barres ou utilise les flèches du clavier.'));
+    const estSouris = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+    c.appendChild(h('p', 'sous-t', estSouris
+      ? 'Passe la souris sur les barres ou utilise les flèches du clavier.'
+      : 'Glisse ton doigt sur les barres ou utilise les flèches du clavier.'));
 
     const graph = h('div', 'graph');
     graph.setAttribute('role', 'group');
@@ -706,24 +721,29 @@
     });
     if (!p.ok) throw new Error(p.status === 401 || p.status === 403 ? 'clé GitHub refusée' : 'GitHub ' + p.status);
   }
-  function objectifForm(c) {
+  function objectifForm(c, init) {
     const f = h('form', 'obj-form'); f.noValidate = true;
-    const cle = (() => { try { localStorage.removeItem(GH_KEY); return sessionStorage.getItem(GH_KEY) || ''; } catch (e) { return ''; } })();
+    const lireCle = () => { try { localStorage.removeItem(GH_KEY); return sessionStorage.getItem(GH_KEY) || ''; } catch (e) { return ''; } };
+    const cle = lireCle();
     const champ = (lbl, val) => {
       const l = h('label', '', lbl), i = document.createElement('input');
-      i.type = 'number'; i.min = '0'; i.step = '1'; i.inputMode = 'numeric'; i.value = val || '';
+      i.type = 'number'; i.min = '0'; i.step = '1'; i.inputMode = 'numeric'; i.value = val == null ? '' : val;
       l.appendChild(i); f.appendChild(l); return i;
     };
-    const iv = champ('Visites par mois', OBJ && OBJ.visites_par_mois);
-    const ic = champ('Contacts par mois', OBJ && OBJ.contacts_par_mois);
+    const iv = champ('Visites par mois', init ? init.v : ((OBJ && OBJ.visites_par_mois) || ''));
+    const ic = champ('Contacts par mois', init ? init.cc : ((OBJ && OBJ.contacts_par_mois) || ''));
     const d = h('details', 'partout');
+    if (init && init.openDetails) d.open = true;
     d.appendChild(h('summary', '', cle ? 'Enregistré aussi sur tous tes appareils ✓' : 'Appliquer aussi sur tous tes appareils'));
     const lk = h('label', '', 'Clé GitHub (à coller une seule fois)');
     const ik = document.createElement('input'); ik.type = 'password'; ik.autocomplete = 'off'; ik.placeholder = cle ? 'déjà enregistrée sur cet appareil' : 'github_pat_…';
     lk.appendChild(ik); d.appendChild(lk);
     if (cle) {
       const ou = h('button', 'lien-btn', 'Oublier la clé sur cet appareil'); ou.type = 'button';
-      ou.onclick = () => { try { sessionStorage.removeItem(GH_KEY); localStorage.removeItem(GH_KEY); } catch (e) {} objectifCarte(false); };
+      ou.onclick = () => {
+        try { sessionStorage.removeItem(GH_KEY); localStorage.removeItem(GH_KEY); } catch (e) {}
+        objectifCarte(false, true, { v: iv.value, cc: ic.value, openDetails: true });
+      };
       d.appendChild(ou);
     }
     f.appendChild(d);
@@ -737,7 +757,7 @@
       ev.preventDefault();
       const v = Math.max(0, parseInt(iv.value, 10) || 0), cc = Math.max(0, parseInt(ic.value, 10) || 0);
       if (!v && !cc) { msg.textContent = 'Indique au moins un objectif.'; return; }
-      const o = { visites_par_mois: v, contacts_par_mois: cc }, k = ik.value.trim() || cle;
+      const o = { visites_par_mois: v, contacts_par_mois: cc }, k = ik.value.trim() || lireCle();
       OBJ = o; try { localStorage.setItem(OBJ_LOC, JSON.stringify(o)); } catch (e) {}
       if (!k) { EDIT = false; objectifCarte(false); $('#objectif .etat-obj').textContent = 'Enregistré sur cet appareil.'; return; }
       ok.disabled = true; msg.textContent = 'Enregistrement…';
@@ -749,11 +769,13 @@
         ok.disabled = false; msg.textContent = 'Enregistré sur cet appareil seulement : ' + e.message + '.';
       }
     });
-    c.appendChild(f); iv.focus();
+    c.appendChild(f);
+    if (init && init.openDetails) d.querySelector('summary').focus();
+    else iv.focus();
   }
-  function objectifCarte(animer = true) {
+  function objectifCarte(animer = true, forcer = false, init = null) {
     const c = $('#objectif');
-    if (EDIT && c.querySelector('form')) return;
+    if (EDIT && !forcer && c.querySelector('form')) return;
     c.replaceChildren();
     const now = new Date(), moisNom = now.toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
     const tete = h('div', 'tete');
@@ -764,7 +786,7 @@
       tete.appendChild(mod);
     }
     c.appendChild(tete);
-    if (EDIT) { objectifForm(c); return; }
+    if (EDIT) { objectifForm(c, init); return; }
     if (!OBJ || !(OBJ.visites_par_mois || OBJ.contacts_par_mois)) {
       const b = h('button', 'btn-prim', 'Fixer un objectif'); b.type = 'button';
       b.onclick = () => { EDIT = true; objectifCarte(false); };
