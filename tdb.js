@@ -63,33 +63,39 @@
     });
   }
 
-  let MAJ_ERR = null, VERROUILLE = false;
+  let MAJ_ERR = null, VERROUILLE = false, INIT_FALLBACK = false;
   function majActuMsg(txt) {
     const m = $('#actu-msg');
     if (!m) return;
     m.textContent = txt || '';
     m.hidden = !txt;
   }
+  const estComplet = d => !!(d && d.updated && Array.isArray(d.hits));
   const brutDetail = async () => {
+    let primaryFailed = false;
     try {
       const r = await fetch('https://raw.githubusercontent.com/DarkAngelDaoud/KVES-Auto-Manag-Vitrine/stats-data/data.json?' + Date.now(), { cache: 'no-store' });
-      if (r.ok) return { ok: true, data: await r.json(), source: 'stats-data' };
-    } catch (e) {}
+      if (r.ok) return { ok: true, data: await r.json(), source: 'stats-data', primaryFailed: false };
+      primaryFailed = true;
+    } catch (e) { primaryFailed = true; }
     try {
       const r = await fetch('data.json?' + Date.now(), { cache: 'no-store' });
-      if (r.ok) return { ok: true, data: await r.json(), source: 'local' };
+      if (r.ok) return { ok: true, data: await r.json(), source: 'local', primaryFailed };
     } catch (e) {}
-    return { ok: false, error: 'network' };
+    return { ok: false, error: 'network', primaryFailed: true };
   };
 
   let PW = null, CT = null, INIT_RES = await brutDetail(), D = INIT_RES.ok ? INIT_RES.data : null, OBJ = null;
+  INIT_FALLBACK = !!(INIT_RES.ok && INIT_RES.primaryFailed && INIT_RES.source === 'local');
   try { const rObj = await fetch('objectifs.json?' + Date.now(), { cache: 'no-store' }); if (rObj.ok) OBJ = await rObj.json(); } catch (e) {}
   if (D && D.ct) { VERROUILLE = true; CT = D.ct; D = await ouvrir(D); }
-  if (!D || !D.updated) {
+  if (!estComplet(D)) {
     $('#attente').hidden = false;
     $('#attente').textContent = !INIT_RES.ok
       ? "Impossible de charger les statistiques (erreur réseau). Réessaie dans un moment."
-      : "En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";
+      : D && typeof D === 'object' && ('updated' in D || 'hits' in D || VERROUILLE)
+        ? "Données incomplètes : impossible d'afficher les statistiques."
+        : "En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";
     return;
   }
 
@@ -375,12 +381,18 @@
     bt.hidden = false;
     bt.classList.toggle('vieux', vieux || !!MAJ_ERR);
     const pref = MAJ_ERR === 'network' ? 'Hors ligne : '
+      : MAJ_ERR === 'fallback_old' ? 'Source indisponible : '
+      : MAJ_ERR === 'fallback_fresh' ? 'Copie locale : '
       : MAJ_ERR === 'decrypt' ? 'Clé modifiée : '
+      : MAJ_ERR === 'incomplete' ? 'Données incomplètes : '
       : MAJ_ERR === 'unencrypted' ? 'Refusé (non chiffré) : '
       : vieux ? 'Ancien : ' : '';
     $('#maj').textContent = pref + ilya(D.updated);
     const detail = MAJ_ERR === 'network' ? ' · actualisation impossible (réseau)'
+      : MAJ_ERR === 'fallback_old' ? ' · source principale indisponible (copie locale ancienne ignorée)'
+      : MAJ_ERR === 'fallback_fresh' ? ' · source principale indisponible (copie locale utilisée)'
       : MAJ_ERR === 'decrypt' ? ' · échec du déchiffrement (recharge la page)'
+      : MAJ_ERR === 'incomplete' ? ' · Données incomplètes'
       : MAJ_ERR === 'unencrypted' ? ' · fichier non chiffré refusé' : '';
     bt.title = 'Dernière mise à jour : ' + new Date(D.updated).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Casablanca' }) + detail;
   }
@@ -1288,10 +1300,22 @@
     b.tabIndex = actif ? 0 : -1;
   });
   TABS.forEach(t => { $('#panel-' + t).hidden = t !== onglet; });
+  if (INIT_FALLBACK) {
+    MAJ_ERR = 'fallback_fresh';
+    majActuMsg('Source principale indisponible : copie locale affichée (peut être ancienne).');
+  }
   draw(false);
 
   /* ---------- Actualisation (auto silencieuse toutes les 3 min) ---------- */
   let dernier = Date.now(), occupe = false;
+  const estPlusAncien = (cand, ref) => {
+    const tc = Date.parse(cand && cand.updated), tr = Date.parse(ref && ref.updated);
+    return Number.isFinite(tc) && Number.isFinite(tr) && tc < tr;
+  };
+  const memeDate = (cand, ref) => {
+    const tc = Date.parse(cand && cand.updated), tr = Date.parse(ref && ref.updated);
+    return Number.isFinite(tc) && Number.isFinite(tr) && tc === tr;
+  };
   async function actualiser(auto = false) {
     if (occupe) return;
     occupe = true; dernier = Date.now();
@@ -1301,44 +1325,95 @@
       const res = await brutDetail();
       if (!res.ok) {
         MAJ_ERR = 'network';
-        majActuMsg('Actualisation impossible (erreur réseau). Les chiffres affichés peuvent être périmés.');
+        majActuMsg('Actualisation impossible (erreur réseau). Les chiffres récents affichés sont conservés.');
         entete();
       } else {
         const E = res.data;
+        const estFallback = !!(res.primaryFailed && res.source === 'local');
         if (VERROUILLE && (!E || !E.ct)) {
           MAJ_ERR = 'unencrypted';
           majActuMsg('Actualisation refusée : le fichier reçu n’est pas chiffré. Les chiffres précédents sont conservés.');
           entete();
-        } else if (E && E.ct && E.ct !== CT) {
-          if (!PW) {
-            MAJ_ERR = 'decrypt';
-            majActuMsg('Impossible de déchiffrer les nouvelles données : recharge la page pour saisir la phrase secrète.');
+        } else if (E && E.ct) {
+          if (E.ct === CT) {
+            if (estFallback) {
+              MAJ_ERR = 'fallback_fresh';
+              majActuMsg('Source principale indisponible : copie locale utilisée (aucune donnée plus récente).');
+            } else {
+              MAJ_ERR = null; majActuMsg('');
+            }
+            entete();
+          } else if (!PW) {
+            MAJ_ERR = estFallback ? 'network' : 'decrypt';
+            majActuMsg(estFallback
+              ? 'Source principale indisponible ; la copie locale n’a pas pu être ouverte. Les chiffres récents affichés sont conservés.'
+              : 'Impossible de déchiffrer les nouvelles données : recharge la page pour saisir la phrase secrète.');
             entete();
           } else {
+            let d;
             try {
-              const d = await dechiffrer(E, PW);
-              if (d && d.updated) {
-                CT = E.ct; D = d; MAJ_ERR = null; majActuMsg(''); draw(auto);
+              d = await dechiffrer(E, PW);
+            } catch (err) {
+              if (estFallback) {
+                MAJ_ERR = 'network';
+                majActuMsg('Source principale indisponible ; la copie locale n’a pas pu être déchiffrée. Les chiffres récents affichés sont conservés.');
               } else {
                 MAJ_ERR = 'decrypt';
-                majActuMsg('Actualisation impossible : données reçues incomplètes ou invalides.');
-                entete();
+                majActuMsg('Échec du déchiffrement des nouvelles données (la phrase secrète a peut-être changé). Recharge la page pour saisir la nouvelle phrase.');
               }
-            } catch (err) {
-              MAJ_ERR = 'decrypt';
-              majActuMsg('Échec du déchiffrement des nouvelles données (la phrase secrète a peut-être changé). Recharge la page pour saisir la nouvelle phrase.');
               entete();
+              setTimeout(() => bt.classList.remove('tourne'), 450);
+              occupe = false;
+              return;
+            }
+            if (!estComplet(d)) {
+              MAJ_ERR = 'incomplete';
+              majActuMsg(estFallback
+                ? 'Données incomplètes : source principale indisponible et copie locale invalide. Les chiffres précédents sont conservés.'
+                : 'Données incomplètes : fichier déchiffré invalide. Les chiffres précédents sont conservés.');
+              entete();
+            } else if (estPlusAncien(d, D)) {
+              MAJ_ERR = 'fallback_old';
+              majActuMsg(estFallback
+                ? 'Source principale indisponible ; copie locale plus ancienne ignorée. Les chiffres récents affichés sont conservés.'
+                : 'Actualisation ignorée : les données reçues sont plus anciennes que les chiffres affichés.');
+              entete();
+            } else if (estFallback) {
+              const mem = memeDate(d, D);
+              CT = E.ct; D = d; MAJ_ERR = 'fallback_fresh';
+              majActuMsg(mem
+                ? 'Source principale indisponible : copie locale utilisée (aucune donnée plus récente).'
+                : 'Source principale indisponible : copie locale plus récente affichée.');
+              draw(auto);
+            } else {
+              CT = E.ct; D = d; MAJ_ERR = null; majActuMsg(''); draw(auto);
             }
           }
-        } else if (!VERROUILLE && E && E.updated && E.updated !== D.updated) {
-          D = E; MAJ_ERR = null; majActuMsg(''); draw(auto);
+        } else if (!VERROUILLE && E) {
+          if (!estComplet(E)) {
+            MAJ_ERR = 'incomplete';
+            majActuMsg('Données incomplètes : les chiffres précédents sont conservés.');
+            entete();
+          } else if (estPlusAncien(E, D)) {
+            MAJ_ERR = 'fallback_old';
+            majActuMsg(estFallback
+              ? 'Source principale indisponible ; copie locale plus ancienne ignorée. Les chiffres récents affichés sont conservés.'
+              : 'Actualisation ignorée : les données reçues sont plus anciennes que les chiffres affichés.');
+            entete();
+          } else if (estFallback) {
+            D = E; MAJ_ERR = 'fallback_fresh';
+            majActuMsg('Source principale indisponible : copie locale plus récente affichée.');
+            draw(auto);
+          } else {
+            D = E; MAJ_ERR = null; majActuMsg(''); draw(auto);
+          }
         } else {
           MAJ_ERR = null; majActuMsg(''); entete();
         }
       }
     } catch (e) {
       MAJ_ERR = 'network';
-      majActuMsg('Actualisation impossible (erreur réseau). Les chiffres affichés peuvent être périmés.');
+      majActuMsg('Actualisation impossible (erreur réseau). Les chiffres récents affichés sont conservés.');
       entete();
     }
     setTimeout(() => bt.classList.remove('tourne'), 450);

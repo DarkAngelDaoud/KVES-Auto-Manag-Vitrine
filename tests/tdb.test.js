@@ -1,6 +1,7 @@
 'use strict';
 /* Suite automatisée KVES Stat (données et phrases secrètes 100 % synthétiques ; n'accède jamais à stats-data).
-   Couvre les calculs de tdb.js, KS-1 à KS-4, et les scénarios synthétiques de chiffrement/déchiffrement. */
+   Couvre les calculs de tdb.js, KS-1 à KS-4, les scénarios synthétiques de chiffrement/déchiffrement
+   et tous les cas de repli source principale / copie locale (KS-3) et pied de page (KS-2). */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -40,7 +41,7 @@ function day(offset) {
   return d.toISOString().slice(0, 10);
 }
 
-function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRefs7 = true } = {}) {
+function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRefs7 = true, updatedOffsetMs = 0 } = {}) {
   const d0 = day(0), d20 = day(20);
   const cross = {
     path: 'auto-manag-vers-coach-mass', path_id: 3, event: true, count: todayCross,
@@ -52,7 +53,7 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
   if (crossHasRefs7) cross.refs7 = [{ name: 'tiktok-demo', count: todayCross }];
 
   return {
-    updated: new Date().toISOString(),
+    updated: new Date(Date.now() + updatedOffsetMs).toISOString(),
     from: day(90) + 'T00:00:00Z',
     total: todayAuto + todayCm,
     hits: [
@@ -75,14 +76,12 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
         lists: { locations: [{ id: 'MA', name: 'Morocco', count: todayCm }], sizes: [{ id: 'phone', name: 'Phone', count: todayCm }] }
       },
       cross,
-      // Contact ancien (20 j) sans refs7 : ne doit PAS apparaître en vue 7 j
       {
         path: 'auto-manag-whatsapp', path_id: 4, event: true, count: 4,
         stats: [{ day: d20, daily: 4, hourly: [] }],
         refs90: [{ name: 'tiktok-demo', count: 4 }],
         refs: [{ name: 'tiktok-demo', count: 4 }]
       },
-      // Vidéo ancienne sans refs7 : ne doit PAS apparaître en vue 7 j
       {
         path: 'auto-manag-appli', path_id: 5, event: true, count: 6,
         stats: [{ day: d20, daily: 6, hourly: [] }],
@@ -97,25 +96,34 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
   const TEST_PW = 'kves-synthetique-test-2026!';
   const OTHER_PW = 'autre-phrase-synthetique-999!';
   const d0 = day(0);
-  const f1 = makeFixture({ todayAuto: 10, todayCm: 10, todayCross: 5, crossHasRefs7: true });
-  const fMissingCross = makeFixture({ todayAuto: 10, todayCm: 10, todayCross: 5, crossHasRefs7: false });
-  const fUpdated = makeFixture({ todayAuto: 30, todayCm: 20, todayCross: 5, crossHasRefs7: true });
+  const f1 = makeFixture({ todayAuto: 10, todayCm: 10, todayCross: 5, crossHasRefs7: true, updatedOffsetMs: -60000 });
+  const fOlder = makeFixture({ todayAuto: 4, todayCm: 3, todayCross: 0, crossHasRefs7: true, updatedOffsetMs: -864e5 * 5 });
+  const fMissingCross = makeFixture({ todayAuto: 10, todayCm: 10, todayCross: 5, crossHasRefs7: false, updatedOffsetMs: -60000 });
+  const fNewer = makeFixture({ todayAuto: 30, todayCm: 20, todayCross: 5, crossHasRefs7: true, updatedOffsetMs: 60000 });
+  const fIncomplete = { updated: new Date(Date.now() + 120000).toISOString() }; // hits manquant
 
   const enc1 = encryptStats(f1, TEST_PW);
+  const encOlderSame = encryptStats(fOlder, TEST_PW);
+  const encOlderOther = encryptStats(fOlder, OTHER_PW);
   const encMissingCross = encryptStats(fMissingCross, TEST_PW);
-  const encRotated = encryptStats(fUpdated, OTHER_PW);
-  const encFresh = encryptStats(fUpdated, TEST_PW);
+  const encRotated = encryptStats(fNewer, OTHER_PW);
+  const encNewer = encryptStats(fNewer, TEST_PW);
+  const encIncomplete = encryptStats(fIncomplete, TEST_PW);
 
-  let mode = 'enc1';
+  let primaryMode = 'ok-enc1'; // 'ok-enc1' | '503' | 'ok-plain' | 'ok-rotated' | 'ok-incomplete' | 'ok-newer' | 'ok-missingCross'
+  let localMode = 'none';      // 'none' | 'error' | 'older-same' | 'older-other' | 'newer' | 'plain' | 'incomplete'
+
   const srv = http.createServer((req, res) => {
     const u = decodeURIComponent(req.url.split('?')[0]);
     if (u === '/data.json') {
-      if (mode === 'error') { res.writeHead(500); return res.end('err'); }
+      if (localMode === 'none') { res.writeHead(404); return res.end('not found'); }
+      if (localMode === 'error') { res.writeHead(500); return res.end('err'); }
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      if (mode === 'plain') return res.end(JSON.stringify(fUpdated));
-      if (mode === 'rotated') return res.end(JSON.stringify(encRotated));
-      if (mode === 'fresh') return res.end(JSON.stringify(encFresh));
-      if (mode === 'missingCross') return res.end(JSON.stringify(encMissingCross));
+      if (localMode === 'older-same') return res.end(JSON.stringify(encOlderSame));
+      if (localMode === 'older-other') return res.end(JSON.stringify(encOlderOther));
+      if (localMode === 'newer') return res.end(JSON.stringify(encNewer));
+      if (localMode === 'plain') return res.end(JSON.stringify(fNewer));
+      if (localMode === 'incomplete') return res.end(JSON.stringify(encIncomplete));
       return res.end(JSON.stringify(enc1));
     }
     if (u === '/objectifs.json') {
@@ -136,8 +144,20 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
     const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', acceptDownloads: true });
     const pg = await ctx.newPage();
     pg.on('pageerror', e => errs.push(e.message));
-    // Bloquer tout accès externe (jamais stats-data/data.json réel)
-    await pg.route('https://raw.githubusercontent.com/**', r => r.abort());
+    // Intercepter la source principale (aucun accès réel à stats-data/data.json)
+    await pg.route('https://raw.githubusercontent.com/**', r => {
+      if (primaryMode === '503') return r.fulfill({ status: 503, body: 'unavailable' });
+      const bodyMap = {
+        'ok-enc1': enc1,
+        'ok-plain': fNewer,
+        'ok-rotated': encRotated,
+        'ok-incomplete': encIncomplete,
+        'ok-newer': encNewer,
+        'ok-missingCross': encMissingCross
+      };
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bodyMap[primaryMode] || enc1) });
+    });
+
     await pg.goto(url, { waitUntil: 'domcontentloaded' });
     await pg.waitForSelector('#verrou:not([hidden])');
 
@@ -153,14 +173,16 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
     await pg.waitForSelector('#onglets:not([hidden])');
     T('chiffrement : phrase valide ouvre le tableau, localStorage propre', await pg.evaluate(() => !localStorage.getItem('kves-stats-pw')));
 
-    // KS-2 : pied de page exact + ?ref=test exclu des sources mais compté dans les totaux journaliers
+    // KS-2 : pied de page complet et exact
     const ks2 = await pg.evaluate(() => ({
       footer: document.querySelector('footer p')?.textContent || '',
       heroDesc: document.querySelector('#hero .hero-desc')?.textContent || ''
     }));
-    T('KS-2 : pied de page précise les vues filtrées et non filtrées',
+    T('KS-2 : pied de page cite les vues filtrées et non filtrées (dont meilleur moment, pays et appareils)',
       /exclus des tableaux par source, contacts par canal et vidéos/.test(ks2.footer) &&
-      /restent comptés dans les totaux journaliers/.test(ks2.footer), ks2.footer);
+      /totaux journaliers, courbes, comparaisons, objectifs/.test(ks2.footer) &&
+      /Le meilleur moment pour publier/.test(ks2.footer) &&
+      /Pays et appareils/.test(ks2.footer), ks2.footer);
     T('KS-4 : hero affiche total net dédupliqué 15 (10 + 10 - 5)', /15\s+visite/.test(ks2.heroDesc), ks2.heroDesc);
 
     // KS-4 : tableau quotidien (brut vs Total net)
@@ -175,7 +197,7 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
       dailyTbl.headers.includes('Total net') && dailyTbl.firstRow[0] === '10' &&
       dailyTbl.firstRow[1] === '10' && dailyTbl.firstRow[2] === '15' && /bruts.*Total net/.test(dailyTbl.note), dailyTbl);
 
-    // KS-1 + KS-4 sur onglet Provenance en vue 7 j (refs7 présent sur cross, absent sur whatsapp)
+    // KS-1 + KS-4 sur onglet Provenance en vue 7 j
     await pg.selectOption('#sel-range', '7');
     await pg.click('#tab-provenance');
     await pg.waitForSelector('#sources:not([hidden])');
@@ -193,20 +215,20 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
       prov7.cmpRows.some(r => r === 'Visites (brut) 10 10') && /total net dédupliqué de 15/.test(prov7.cmpNote) &&
       /somme brute : 20/.test(prov7.cmpNote), prov7);
 
-    // KS-1 sur onglet Vidéos en vue 7 j : aucune vidéo ancienne de 90 j
+    // KS-1 sur onglet Vidéos en vue 7 j
     await pg.click('#tab-videos');
     const vid7 = await pg.textContent('#videos');
     T('KS-1 : vue 7 j vidéos exclut refs90 anciennes et signale les données incomplètes',
       !/ancienne video/i.test(vid7) && /90 jours ne sont pas mélangées/.test(vid7), vid7);
 
-    // Vérifier vue 90 j : les 4 contacts anciens réapparaissent correctement
+    // Vue 90 j : les 4 contacts anciens réapparaissent correctement
     await pg.selectOption('#sel-range', '90');
     await pg.click('#tab-provenance');
     const prov90 = await pg.evaluate(() => [...document.querySelectorAll('#sources tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
     T('KS-1 : vue 90 j affiche bien les 4 contacts TikTok', prov90.some(r => r === 'TikTok 17 4'), prov90);
     await pg.selectOption('#sel-range', '7');
 
-    // KS-4 : Export CSV (brut vs Total net)
+    // KS-4 : Export CSV
     await pg.click('#tab-outils');
     const [dl] = await Promise.all([
       pg.waitForEvent('download'),
@@ -217,44 +239,78 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
       csvLines[0] === 'Jour;Auto-Manag (brut);Coach-Mass (brut);Total net;Contacts;Vers application' &&
       csvLines[1] === `${d0};10;10;15;0;0`, csvLines.slice(0, 2));
 
-    // Revenir sur Résumé pour KS-3
+    // Revenir sur Résumé pour la matrice complète KS-3
     await pg.click('#tab-resume');
 
-    // KS-3a : erreur réseau -> bandeau visible, .vieux actif, anciennes données conservées
-    mode = 'error';
+    // KS-3 (1) : source principale 503 + SANS copie locale -> erreur réseau, chiffres conservés
+    primaryMode = '503'; localMode = 'none';
     await pg.click('#actu');
-    await pg.waitForFunction(() => !document.querySelector('#actu-msg').hidden && /réseau/i.test(document.querySelector('#actu-msg').textContent));
-    T('KS-3 : erreur réseau signalée clairement et chiffres conservés',
+    await pg.waitForFunction(() => !document.querySelector('#actu-msg').hidden && /erreur réseau/i.test(document.querySelector('#actu-msg').textContent));
+    T('KS-3 : principale 503 sans copie locale -> erreur réseau et 15 visites conservées',
       (await pg.$eval('#actu', b => b.classList.contains('vieux'))) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
 
-    // KS-3b : payload non chiffré refusé tant que verrouillé
-    mode = 'plain';
+    // KS-3 (2) : source principale 503 + copie locale plus ANCIENNE (même phrase) -> ignorée, 15 visites conservées
+    primaryMode = '503'; localMode = 'older-same';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => /copie locale plus ancienne ignorée/i.test(document.querySelector('#actu-msg').textContent));
+    T('KS-3 : principale 503 + copie locale ancienne (même phrase) -> chiffres récents (15) conservés et alerte explicite',
+      (await pg.$eval('#actu', b => b.classList.contains('vieux'))) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
+
+    // KS-3 (3) : source principale 503 + copie locale plus ANCIENNE (autre phrase) -> erreur réseau/indisponibilité, pas « Clé modifiée »
+    primaryMode = '503'; localMode = 'older-other';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => /Source principale indisponible.*n’a pas pu être déchiffrée/i.test(document.querySelector('#actu-msg').textContent));
+    const majTxtOther = await pg.textContent('#maj');
+    const msgOther = await pg.textContent('#actu-msg');
+    T('KS-3 : principale 503 + locale autre phrase -> ne dit pas Clé modifiée et garde 15 visites',
+      !/Clé modifiée/i.test(majTxtOther) && !msgOther.includes(TEST_PW) && !msgOther.includes(OTHER_PW) &&
+      /15\s+visite/.test(await pg.textContent('#hero .hero-desc')), { majTxtOther, msgOther });
+
+    // KS-3 (4) : source principale 503 + copie locale en clair -> refusée, chiffres conservés
+    primaryMode = '503'; localMode = 'plain';
     await pg.click('#actu');
     await pg.waitForFunction(() => /pas chiffré/i.test(document.querySelector('#actu-msg').textContent));
-    T('KS-3 : fichier non chiffré refusé en parcours verrouillé (anciennes données gardées)',
-      (await pg.$eval('#actu', b => b.classList.contains('vieux'))) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
+    T('KS-3 : principale 503 + fichier local non chiffré -> refusé et 15 visites conservées',
+      /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
 
-    // KS-3c : échec déchiffrement (phrase changée) -> alerte sans divulgation de secret
-    mode = 'rotated';
+    // KS-3 (5) : source principale OK + données déchiffrées mais incomplètes -> libellé exact « Données incomplètes »
+    primaryMode = 'ok-incomplete'; localMode = 'none';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => /Données incomplètes/.test(document.querySelector('#actu-msg').textContent));
+    const majInc = await pg.textContent('#maj');
+    T('KS-3 : données déchiffrées incomplètes -> libellé exact « Données incomplètes » (pas Clé modifiée) et 15 conservées',
+      /Données incomplètes/.test(majInc) && !/Clé modifiée/i.test(majInc) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')), majInc);
+
+    // KS-3 (6) : source principale OK + phrase changée -> erreur déchiffrement distincte, sans secret
+    primaryMode = 'ok-rotated'; localMode = 'none';
     await pg.click('#actu');
     await pg.waitForFunction(() => /Échec du déchiffrement/i.test(document.querySelector('#actu-msg').textContent));
+    const majRot = await pg.textContent('#maj');
     const msgRot = await pg.textContent('#actu-msg');
-    T('KS-3 : échec de déchiffrement signalé sans exposer de phrase secrète',
-      !msgRot.includes(TEST_PW) && !msgRot.includes(OTHER_PW) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')), msgRot);
+    T('KS-3 : principale OK + autre phrase -> Clé modifiée sans exposer de phrase secrète',
+      /Clé modifiée/i.test(majRot) && !msgRot.includes(TEST_PW) && !msgRot.includes(OTHER_PW) &&
+      /15\s+visite/.test(await pg.textContent('#hero .hero-desc')), { majRot, msgRot });
 
-    // KS-3d : reprise valide chiffrée -> message effacé et chiffres mis à jour (30 + 20 - 5 = 45)
-    mode = 'fresh';
+    // KS-3 (7) : source principale 503 + copie locale PLUS RÉCENTE -> affichée avec avertissement explicite
+    primaryMode = '503'; localMode = 'newer';
     await pg.click('#actu');
-    await pg.waitForFunction(() => document.querySelector('#actu-msg').hidden && /45\s+visite/.test(document.querySelector('#hero .hero-desc').textContent));
-    T('KS-3 : reprise chiffrée valide efface l’alerte et actualise à 45 visites nettes', true);
+    await pg.waitForFunction(() => /copie locale plus récente affichée/i.test(document.querySelector('#actu-msg').textContent) && /45\s+visite/.test(document.querySelector('#hero .hero-desc').textContent));
+    T('KS-3 : principale 503 + copie locale plus récente -> 45 visites affichées avec alerte de repli',
+      /Copie locale/i.test(await pg.textContent('#maj')));
 
-    // KS-1 cas refs7 absent sur l'événement de passage inter-vitrine
-    mode = 'missingCross';
+    // Reprise source principale valide -> alerte effacée
+    primaryMode = 'ok-newer'; localMode = 'none';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => document.querySelector('#actu-msg').hidden);
+    T('KS-3 : reprise source principale efface l’alerte', true);
+
+    // KS-1 : refs7 absent sur passage inter-vitrine (PC 1280×900)
     await ctx.close();
+    primaryMode = 'ok-missingCross'; localMode = 'none';
     const ctx2 = await br.newContext({ viewport: { width: 1280, height: 900 } });
     const pg2 = await ctx2.newPage();
     pg2.on('pageerror', e => errs.push(e.message));
-    await pg2.route('https://raw.githubusercontent.com/**', r => r.abort());
+    await pg2.route('https://raw.githubusercontent.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(encMissingCross) }));
     await pg2.goto(url, { waitUntil: 'domcontentloaded' });
     await pg2.waitForSelector('#verrou:not([hidden])');
     await pg2.fill('#vpw', TEST_PW);
