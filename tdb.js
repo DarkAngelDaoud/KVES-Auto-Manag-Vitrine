@@ -113,10 +113,12 @@
     return { ok: false, error: 'network', primaryFailed: true };
   };
 
-  let PW = null, CT = null, INIT_RES = await brutDetail(), D = INIT_RES.ok ? INIT_RES.data : null, OBJ = null;
+  const envMeta = e => e ? { ct: e.ct, salt: e.salt, iv: e.iv, iter: e.iter } : null;
+  const memeMeta = (e, m) => !!(e && m && e.salt === m.salt && e.iv === m.iv && e.iter === m.iter);
+  let PW = null, CT = null, META = null, INIT_RES = await brutDetail(), D = INIT_RES.ok ? INIT_RES.data : null, OBJ = null;
   INIT_FALLBACK = !!(INIT_RES.ok && INIT_RES.primaryFailed && INIT_RES.source === 'local');
   try { const rObj = await fetch('objectifs.json?' + Date.now(), { cache: 'no-store' }); if (rObj.ok) OBJ = await rObj.json(); } catch (e) {}
-  if (D && D.ct) { VERROUILLE = true; CT = D.ct; D = await ouvrir(D); }
+  if (D && D.ct) { VERROUILLE = true; CT = D.ct; META = envMeta(D); D = await ouvrir(D); }
   if (!estComplet(D)) {
     $('#attente').hidden = false;
     $('#attente').textContent = !INIT_RES.ok
@@ -412,6 +414,7 @@
       : MAJ_ERR === 'fallback_old' ? 'Source indisponible : '
       : MAJ_ERR === 'fallback_fresh' ? 'Copie locale : '
       : MAJ_ERR === 'conflict' ? 'Conflit : '
+      : MAJ_ERR === 'crypto_meta' ? 'Conflit : '
       : MAJ_ERR === 'decrypt' ? 'Clé modifiée : '
       : MAJ_ERR === 'incomplete' ? 'Données incomplètes : '
       : MAJ_ERR === 'unencrypted' ? 'Refusé (non chiffré) : '
@@ -421,6 +424,7 @@
       : MAJ_ERR === 'fallback_old' ? ' · source principale indisponible (copie locale ancienne ignorée)'
       : MAJ_ERR === 'fallback_fresh' ? ' · source principale indisponible (copie locale utilisée)'
       : MAJ_ERR === 'conflict' ? ' · conflit de version (même horodatage, contenus différents)'
+      : MAJ_ERR === 'crypto_meta' ? ' · métadonnées cryptographiques modifiées (salt, iv ou iter)'
       : MAJ_ERR === 'decrypt' ? ' · échec du déchiffrement (recharge la page)'
       : MAJ_ERR === 'incomplete' ? ' · Données incomplètes'
       : MAJ_ERR === 'unencrypted' ? ' · fichier non chiffré refusé' : '';
@@ -1367,7 +1371,12 @@
           entete();
         } else if (E && E.ct) {
           if (E.ct === CT) {
-            if (estFallback) {
+            if (!memeMeta(E, META)) {
+              MAJ_ERR = 'crypto_meta';
+              majActuMsg(estFallback
+                ? 'Source principale indisponible ; métadonnées cryptographiques modifiées (salt, iv ou iter) pour le même contenu chiffré. Les chiffres affichés sont conservés.'
+                : 'Conflit détecté : métadonnées cryptographiques modifiées (salt, iv ou iter) pour le même contenu chiffré. Les chiffres affichés sont conservés.');
+            } else if (estFallback) {
               MAJ_ERR = 'fallback_fresh';
               majActuMsg('Source principale indisponible : copie locale utilisée (aucune donnée plus récente).');
             } else {
@@ -1417,13 +1426,13 @@
               entete();
             } else if (estFallback) {
               const mem = memeDate(d, D);
-              CT = E.ct; D = d; MAJ_ERR = 'fallback_fresh';
+              CT = E.ct; META = envMeta(E); D = d; MAJ_ERR = 'fallback_fresh';
               majActuMsg(mem
                 ? 'Source principale indisponible : copie locale utilisée (aucune donnée plus récente).'
                 : 'Source principale indisponible : copie locale plus récente affichée.');
               draw(auto);
             } else {
-              CT = E.ct; D = d; MAJ_ERR = null; majActuMsg(''); draw(auto);
+              CT = E.ct; META = envMeta(E); D = d; MAJ_ERR = null; majActuMsg(''); draw(auto);
             }
           }
         } else if (!VERROUILLE && E) {

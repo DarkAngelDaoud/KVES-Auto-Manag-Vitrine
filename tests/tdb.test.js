@@ -127,6 +127,9 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
   const encConflict = encryptStats(fConflict, TEST_PW);
   const encSameReordered = encryptStats(fSameReordered, TEST_PW);
   const encInvalidDays = encryptStats(fInvalidDays, TEST_PW);
+  const encSaltChanged = { ...enc1, salt: crypto.randomBytes(16).toString('base64') };
+  const encIvChanged = { ...enc1, iv: crypto.randomBytes(12).toString('base64') };
+  const encIterChanged = { ...enc1, iter: 600001 };
 
   let primaryMode = 'ok-enc1';
   let localMode = 'none';
@@ -140,6 +143,7 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
       if (localMode === 'older-same') return res.end(JSON.stringify(encOlderSame));
       if (localMode === 'older-other') return res.end(JSON.stringify(encOlderOther));
       if (localMode === 'conflict') return res.end(JSON.stringify(encConflict));
+      if (localMode === 'iter-changed') return res.end(JSON.stringify(encIterChanged));
       if (localMode === 'newer') return res.end(JSON.stringify(encNewer));
       if (localMode === 'plain') return res.end(JSON.stringify(fNewer));
       if (localMode === 'incomplete') return res.end(JSON.stringify(encIncomplete));
@@ -168,6 +172,9 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
       if (primaryMode === '503') return r.fulfill({ status: 503, body: 'unavailable' });
       const bodyMap = {
         'ok-enc1': enc1,
+        'ok-saltChanged': encSaltChanged,
+        'ok-ivChanged': encIvChanged,
+        'ok-iterChanged': encIterChanged,
         'ok-plain': fNewer,
         'ok-rotated': encRotated,
         'ok-incomplete': encIncomplete,
@@ -337,10 +344,48 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
     T('Conflit : même timestamp et contenus différents (repli local) -> signalé et 15 visites conservées',
       /^Conflit\s*:/.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
 
+    // E.ct === CT avec métadonnées cryptographiques modifiées (horodatage égal) : salt, iv, iter
+    primaryMode = 'ok-saltChanged'; localMode = 'none';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => /métadonnées cryptographiques modifiées/i.test(document.querySelector('#actu-msg').textContent));
+    T('Crypto : E.ct === CT + salt modifié (horodatage égal) -> signalé et 15 visites conservées',
+      /^Conflit\s*:/.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
+
+    primaryMode = 'ok-enc1'; localMode = 'none';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => document.querySelector('#actu-msg').hidden);
+
+    primaryMode = 'ok-ivChanged'; localMode = 'none';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => /métadonnées cryptographiques modifiées/i.test(document.querySelector('#actu-msg').textContent));
+    T('Crypto : E.ct === CT + iv modifié (horodatage égal) -> signalé et 15 visites conservées',
+      /^Conflit\s*:/.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
+
+    primaryMode = 'ok-enc1'; localMode = 'none';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => document.querySelector('#actu-msg').hidden);
+
+    primaryMode = 'ok-iterChanged'; localMode = 'none';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => /métadonnées cryptographiques modifiées/i.test(document.querySelector('#actu-msg').textContent));
+    T('Crypto : E.ct === CT + iter modifié (horodatage égal) -> signalé sans PBKDF2 et 15 visites conservées',
+      /^Conflit\s*:/.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
+
+    primaryMode = '503'; localMode = 'iter-changed';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => /Source principale indisponible ; métadonnées cryptographiques modifiées/i.test(document.querySelector('#actu-msg').textContent));
+    T('Crypto : E.ct === CT + iter modifié en repli local (principale 503) -> signalé et 15 visites conservées',
+      /^Conflit\s*:/.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
+
+    primaryMode = 'ok-enc1'; localMode = 'none';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => document.querySelector('#actu-msg').hidden);
+    T('Crypto : retour de l’enveloppe d’origine intacte efface l’alerte', !/Conflit/i.test(await pg.textContent('#maj')));
+
     // Même timestamp + contenu canonique identique (clés réordonnées, nouveau chiffré) -> aucun faux conflit
     primaryMode = 'ok-sameReordered'; localMode = 'none';
     await pg.click('#actu');
-    await pg.waitForFunction(() => document.querySelector('#actu-msg').hidden);
+    await pg.waitForFunction(() => document.querySelector('#actu-msg').hidden && !/Lecture/.test(document.querySelector('#maj').textContent));
     T('Conflit : même timestamp et contenu identique (clés réordonnées) -> aucun faux conflit',
       !/Conflit/i.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
 
