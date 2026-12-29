@@ -63,20 +63,69 @@
     });
   }
 
-  const brut = async () => {
+  let MAJ_ERR = null, VERROUILLE = false, INIT_FALLBACK = false;
+  function majActuMsg(txt) {
+    const m = $('#actu-msg');
+    if (!m) return;
+    m.textContent = txt || '';
+    m.hidden = !txt;
+  }
+  const estDateIsoValide = s => {
+    if (typeof s !== 'string') return false;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return false;
+    const y = +m[1], mo = +m[2], da = +m[3];
+    const dt = new Date(Date.UTC(y, mo - 1, da));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === da;
+  };
+  const parseTimestampMs = s => {
+    if (typeof s !== 'string') return NaN;
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.exec(s.trim());
+    if (!m) return NaN;
+    const y = +m[1], mo = +m[2], da = +m[3];
+    const dt = new Date(Date.UTC(y, mo - 1, da));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== da) return NaN;
+    if (m[4] !== undefined && (+m[4] > 23 || +m[5] > 59 || (m[6] !== undefined && +m[6] > 59))) return NaN;
+    const ms = Date.parse(s.trim());
+    return Number.isFinite(ms) ? ms : NaN;
+  };
+  const estTimestampValide = s => Number.isFinite(parseTimestampMs(s));
+  const statsValides = x => (Array.isArray(x && x.stats) ? x.stats : []).filter(d => d && estDateIsoValide(d.day));
+  const canonJson = v => {
+    if (Array.isArray(v)) return '[' + v.map(canonJson).join(',') + ']';
+    if (v && typeof v === 'object') {
+      return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonJson(v[k])).join(',') + '}';
+    }
+    return JSON.stringify(v);
+  };
+  const estComplet = d => !!(d && estTimestampValide(d.updated) && Array.isArray(d.hits));
+  const brutDetail = async () => {
+    let primaryFailed = false;
     try {
       const r = await fetch('https://raw.githubusercontent.com/DarkAngelDaoud/KVES-Auto-Manag-Vitrine/stats-data/data.json?' + Date.now(), { cache: 'no-store' });
-      if (r.ok) return await r.json();
+      if (r.ok) return { ok: true, data: await r.json(), source: 'stats-data', primaryFailed: false };
+      primaryFailed = true;
+    } catch (e) { primaryFailed = true; }
+    try {
+      const r = await fetch('data.json?' + Date.now(), { cache: 'no-store' });
+      if (r.ok) return { ok: true, data: await r.json(), source: 'local', primaryFailed };
     } catch (e) {}
-    try { return await (await fetch('data.json?' + Date.now(), { cache: 'no-store' })).json(); } catch (e) { return null; }
+    return { ok: false, error: 'network', primaryFailed: true };
   };
 
-  let PW = null, CT = null, D = await brut(), OBJ = null;
-  try { OBJ = await (await fetch('objectifs.json?' + Date.now(), { cache: 'no-store' })).json(); } catch (e) {}
-  if (D && D.ct) { CT = D.ct; D = await ouvrir(D); }
-  if (!D || !D.updated) {
+  const envMeta = e => e ? { ct: e.ct, salt: e.salt, iv: e.iv, iter: e.iter } : null;
+  const memeMeta = (e, m) => !!(e && m && e.salt === m.salt && e.iv === m.iv && e.iter === m.iter);
+  let PW = null, CT = null, META = null, INIT_RES = await brutDetail(), D = INIT_RES.ok ? INIT_RES.data : null, OBJ = null;
+  INIT_FALLBACK = !!(INIT_RES.ok && INIT_RES.primaryFailed && INIT_RES.source === 'local');
+  try { const rObj = await fetch('objectifs.json?' + Date.now(), { cache: 'no-store' }); if (rObj.ok) OBJ = await rObj.json(); } catch (e) {}
+  if (D && D.ct) { VERROUILLE = true; CT = D.ct; META = envMeta(D); D = await ouvrir(D); }
+  if (!estComplet(D)) {
     $('#attente').hidden = false;
-    $('#attente').textContent = "En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";
+    $('#attente').textContent = !INIT_RES.ok
+      ? "Impossible de charger les statistiques (erreur réseau). Réessaie dans un moment."
+      : D && typeof D === 'object' && ('updated' in D || 'hits' in D || VERROUILLE)
+        ? "Données incomplètes : impossible d'afficher les statistiques."
+        : "En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";
     return;
   }
 
@@ -150,14 +199,14 @@
     const m = {};
     (D.hits || []).forEach(x => {
       if (x.event || !match(x.path || '', s)) return;
-      (x.stats || []).forEach(d => { m[d.day] = (m[d.day] || 0) + (d.daily || 0); });
+      statsValides(x).forEach(d => { m[d.day] = (m[d.day] || 0) + (d.daily || 0); });
     });
     return m;
   }
   function arrivees(s) {
     const m = {};
     (D.hits || []).forEach(x => {
-      if (x.event && versSite(x.path) === s) (x.stats || []).forEach(d => { m[d.day] = (m[d.day] || 0) + (d.daily || 0); });
+      if (x.event && versSite(x.path) === s) statsValides(x).forEach(d => { m[d.day] = (m[d.day] || 0) + (d.daily || 0); });
     });
     return m;
   }
@@ -176,7 +225,7 @@
     const set = new Set(ds), c = { wa: 0, tel: 0, mail: 0 };
     (D.hits || []).forEach(x => {
       const t = x.event && match(x.path || '', s) && typeContact(x.path);
-      if (t) (x.stats || []).forEach(d => { if (set.has(d.day)) c[t] += d.daily || 0; });
+      if (t) statsValides(x).forEach(d => { if (set.has(d.day)) c[t] += d.daily || 0; });
     });
     c.n = c.wa + c.tel + c.mail;
     return c;
@@ -186,7 +235,7 @@
     let n = 0, nt = 0;
     (D.hits || []).forEach(x => {
       if (x.event && match(x.path || '', s) && /-appli$/i.test(x.path || '')) {
-        (x.stats || []).forEach(d => {
+        statsValides(x).forEach(d => {
           if (set.has(d.day)) { n += d.daily || 0; if (d.day > DEB_APPLI) nt += d.daily || 0; }
         });
       }
@@ -219,14 +268,20 @@
     }
     return { fam: 'sites', cle: 'site:' + n, nom: n.replace(/^https?:\/\//, '').replace(/^www\./, '') };
   }
-  let refsPeriode = true;
-  function refsDe(x) { const k = 'refs' + range; if (x[k]) return x[k]; refsPeriode = false; return x.refs || []; }
+  let refsPeriode = true, contactsPeriode = true, videosPeriode = true;
+  function refsDe(x, onManque) {
+    const k = 'refs' + range;
+    if (Array.isArray(x[k])) return x[k];
+    if (range === 90 && Array.isArray(x.refs)) return x.refs;
+    if (onManque) onManque();
+    return [];
+  }
   function sources(s = site) {
     refsPeriode = true;
     const m = new Map();
     (D.hits || []).forEach(x => {
       if (x.event || !match(x.path || '', s)) return;
-      refsDe(x).forEach(r => {
+      refsDe(x, () => { refsPeriode = false; }).forEach(r => {
         const n = (r.name || '').trim().toLowerCase();
         if (TEST(n) || (s === 'all' && INTERNE.test(n))) return;
         const c = classer(n), e = m.get(c.cle) || { ...c, count: 0 };
@@ -237,7 +292,7 @@
     if (s === 'all') {
       (D.hits || []).forEach(x => {
         if (!x.event || !versSite(x.path)) return;
-        (x['refs' + range] || []).forEach(r => {
+        refsDe(x, () => { refsPeriode = false; }).forEach(r => {
           const n = (r.name || '').trim().toLowerCase();
           if (!/^[a-z0-9-]{1,40}$/.test(n) || TEST(n)) return;
           const e = m.get(classer(n).cle);
@@ -247,13 +302,13 @@
     }
     return [...m.values()].filter(e => e.count > 0).sort((a, b) => (a.fam === 'direct') - (b.fam === 'direct') || b.count - a.count);
   }
-  /* Aligné sur classer(n).cle (correction faisabilité 8075711854) pour afficher les contacts de tous les canaux */
+  /* Aligné sur classer(n).cle et refsDe(x) (aucun repli silencieux 90 j sur une vue 7/30 j) */
   function contactsParCanal(s = site) {
+    contactsPeriode = true;
     const m = {};
     (D.hits || []).forEach(x => {
       if (!x.event || !match(x.path || '', s) || !typeContact(x.path)) return;
-      const list = x['refs' + range] || x.refs || [];
-      list.forEach(r => {
+      refsDe(x, () => { contactsPeriode = false; }).forEach(r => {
         const n = (r.name || '').trim().toLowerCase();
         if (TEST(n)) return;
         const cle = classer(n).cle;
@@ -268,15 +323,16 @@
     if (/^video-/.test(n)) return { titre: AUTRES[n] || ('Vidéo ' + n.slice(6).replace(/-/g, ' ')), reseau: 'Vidéo' };
     return null;
   };
-  /* Groupement par (ref, vitrine) pour afficher « Réseau · Vitrine » (correction 8075711854) */
+  /* Groupement par (ref, vitrine) aligné sur refsDe(x) (aucun mélange 7/30 j avec 90 j) */
   function videos() {
+    videosPeriode = true;
     const m = new Map();
     (D.hits || []).forEach(x => {
       if (!match(x.path || '', site)) return;
       const k = !x.event ? 'v' : typeContact(x.path) ? 'c' : /-appli$/i.test(x.path || '') ? 'a' : site === 'all' && versSite(x.path) ? 'p' : null;
       if (!k) return;
       const vKey = k === 'p' ? versSite(x.path) : (match(x.path || '', 'auto') ? 'auto' : 'cm');
-      const list = k === 'v' ? refsDe(x) : (x['refs' + range] || x.refs || []);
+      const list = refsDe(x, () => { videosPeriode = false; });
       list.forEach(r => {
         const n = (r.name || '').trim().toLowerCase(), info = !TEST(n) && nomVideo(n);
         if (!info) return;
@@ -353,9 +409,26 @@
   function entete() {
     const bt = $('#actu'), vieux = Date.now() - new Date(D.updated) > 432e5;
     bt.hidden = false;
-    bt.classList.toggle('vieux', vieux);
-    $('#maj').textContent = (vieux ? 'Ancien : ' : '') + ilya(D.updated);
-    bt.title = 'Dernière mise à jour : ' + new Date(D.updated).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Casablanca' });
+    bt.classList.toggle('vieux', vieux || !!MAJ_ERR);
+    const pref = MAJ_ERR === 'network' ? 'Hors ligne : '
+      : MAJ_ERR === 'fallback_old' ? 'Source indisponible : '
+      : MAJ_ERR === 'fallback_fresh' ? 'Copie locale : '
+      : MAJ_ERR === 'conflict' ? 'Conflit : '
+      : MAJ_ERR === 'crypto_meta' ? 'Conflit : '
+      : MAJ_ERR === 'decrypt' ? 'Clé modifiée : '
+      : MAJ_ERR === 'incomplete' ? 'Données incomplètes : '
+      : MAJ_ERR === 'unencrypted' ? 'Refusé (non chiffré) : '
+      : vieux ? 'Ancien : ' : '';
+    $('#maj').textContent = pref + ilya(D.updated);
+    const detail = MAJ_ERR === 'network' ? ' · actualisation impossible (réseau)'
+      : MAJ_ERR === 'fallback_old' ? ' · source principale indisponible (copie locale ancienne ignorée)'
+      : MAJ_ERR === 'fallback_fresh' ? ' · source principale indisponible (copie locale utilisée)'
+      : MAJ_ERR === 'conflict' ? ' · conflit de version (même horodatage, contenus différents)'
+      : MAJ_ERR === 'crypto_meta' ? ' · métadonnées cryptographiques modifiées (salt, iv ou iter)'
+      : MAJ_ERR === 'decrypt' ? ' · échec du déchiffrement (recharge la page)'
+      : MAJ_ERR === 'incomplete' ? ' · Données incomplètes'
+      : MAJ_ERR === 'unencrypted' ? ' · fichier non chiffré refusé' : '';
+    bt.title = 'Dernière mise à jour : ' + new Date(D.updated).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Casablanca' }) + detail;
   }
 
   /* ---------- Export CSV autonome (toujours les deux vitrines) ---------- */
@@ -363,9 +436,9 @@
     return range + ' derniers jours, les deux vitrines';
   }
   function telechargerCsv() {
-    const ds = days(range), a = perDay('auto'), c = perDay('cm');
-    const L = [...ds].reverse().map(d => ({ d, a: a[d] || 0, c: c[d] || 0, k: contacts('all', [d]).n, p: d < DEB_APPLI ? '' : appli('all', [d]).n }));
-    const txt = '\ufeffJour;Auto-Manag;Coach-Mass;Contacts;Vers application\r\n' + L.map(x => [x.d, x.a, x.c, x.k, x.p].join(';')).join('\r\n') + '\r\n';
+    const ds = days(range), a = perDay('auto'), c = perDay('cm'), totNet = perDay('all');
+    const L = [...ds].reverse().map(d => ({ d, a: a[d] || 0, c: c[d] || 0, n: totNet[d] || 0, k: contacts('all', [d]).n, p: d < DEB_APPLI ? '' : appli('all', [d]).n }));
+    const txt = '\ufeffJour;Auto-Manag (brut);Coach-Mass (brut);Total net;Contacts;Vers application\r\n' + L.map(x => [x.d, x.a, x.c, x.n, x.k, x.p].join(';')).join('\r\n') + '\r\n';
     const u = URL.createObjectURL(new Blob([txt], { type: 'text/csv' })), l = document.createElement('a');
     l.href = u;
     l.download = 'kves-statistiques-' + iso(new Date()) + (matchMedia('(pointer: coarse)').matches ? '-M' : '-O') + '.csv';
@@ -687,20 +760,21 @@
     const dt = h('details'); dt.open = ouvert;
     dt.appendChild(h('summary', '', 'Voir le tableau des valeurs'));
     const z = h('div', 'defile'); z.tabIndex = 0; z.setAttribute('role', 'region'); z.setAttribute('aria-label', 'Chiffres jour par jour');
-    const a = perDay('auto'), cm = perDay('cm');
+    const a = perDay('auto'), cm = perDay('cm'), totNet = perDay('all');
     const t = h('table', 't jours'), hd = h('tr');
-    ['Jour', 'Auto-Manag', 'Coach-Mass', 'Contacts', 'Appli'].forEach(lbl => { const th = h('th', '', lbl); th.scope = 'col'; hd.appendChild(th); });
+    ['Jour', 'Auto-Manag (brut)', 'Coach-Mass (brut)', 'Total net', 'Contacts', 'Appli'].forEach(lbl => { const th = h('th', '', lbl); th.scope = 'col'; hd.appendChild(th); });
     const thd = h('thead'); thd.appendChild(hd); t.appendChild(thd);
     const tb = h('tbody');
     [...ds].reverse().forEach(d => {
       const tr = h('tr');
       const rth = h('th', '', new Date(d + 'T00:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }));
       rth.scope = 'row'; tr.appendChild(rth);
-      const vals = [a[d] || 0, cm[d] || 0, contacts('all', [d]).n, d < DEB_APPLI ? null : appli('all', [d]).n];
+      const vals = [a[d] || 0, cm[d] || 0, totNet[d] || 0, contacts('all', [d]).n, d < DEB_APPLI ? null : appli('all', [d]).n];
       vals.forEach(v => tr.appendChild(h('td', v ? '' : 'zero', v == null ? '–' : fr(v))));
       tb.appendChild(tr);
     });
     t.appendChild(tb); z.appendChild(t); dt.appendChild(z);
+    dt.appendChild(h('p', 'note', 'Auto-Manag et Coach-Mass sont bruts ; Total net déduit les passages d’une vitrine à l’autre.'));
     jBox.appendChild(dt);
     c.appendChild(jBox);
   }
@@ -795,7 +869,7 @@
     const mois = iso(now).slice(0, 7), joursMois = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate(), jr = now.getUTCDate();
     const resteJ = Math.max(1, joursMois - jr + 1);
     const pm = perDay('all'); let vis = 0; for (const d in pm) if (d.startsWith(mois)) vis += pm[d];
-    let con = 0; (D.hits || []).forEach(x => { if (x.event && typeContact(x.path)) (x.stats || []).forEach(d => { if (String(d.day).startsWith(mois)) con += d.daily || 0; }); });
+    let con = 0; (D.hits || []).forEach(x => { if (x.event && typeContact(x.path)) statsValides(x).forEach(d => { if (String(d.day).startsWith(mois)) con += d.daily || 0; }); });
     const liste = h('div', 'obj-liste');
     [[vis, OBJ.visites_par_mois, 'visites', 'green', true], [con, OBJ.contacts_par_mois, 'contacts', 'navy', false]].forEach(([v, o, lbl, col, avecReflet], idx) => {
       if (!o) return;
@@ -827,11 +901,15 @@
     const best = rows.find(x => x.fam === 'social');
     const maxContacts = Math.max(0, ...rows.map(x => x.c));
     const aussiContacts = !!(best && best.c > 0 && best.c >= maxContacts);
-    const perTxt = refsPeriode ? range + ' derniers jours' : '90 derniers jours';
+    const incomplet = !refsPeriode || !contactsPeriode;
+    const perTxt = range + ' derniers jours' + (incomplet ? ' (données par canal incomplètes)' : '');
     c.appendChild(h('h2', 'grand', best ? 'Publie d’abord sur ' + best.nom + '.' : 'D’où viennent tes visiteurs ?'));
     c.appendChild(h('p', 'sous-t', best
       ? 'C’est le réseau qui t’amène le plus de visites' + (aussiContacts ? ' et de contacts' : '') + ' (' + perTxt + ').'
       : 'Visites et contacts par canal · ' + perTxt));
+    if (incomplet) {
+      c.appendChild(h('p', 'note', 'Certaines références sur ' + range + ' jours ne sont pas disponibles : les données de 90 jours ne sont pas mélangées dans cette vue.'));
+    }
     if (!rows.length) { c.appendChild(h('p', 'empty', 'Pas encore de provenance sur cette période. Partage tes liens courts dans l’onglet Outils.')); return; }
 
     const mx = Math.max(1, ...rows.map(x => x.count));
@@ -872,15 +950,19 @@
     data.forEach(x => { const th = h('th', '', COUL[x.s]); th.scope = 'col'; hd.appendChild(th); });
     const thd = h('thead'); thd.appendChild(hd); t.appendChild(thd);
     const tb = h('tbody');
-    [['Visites', x => x.v], ['Vers l’application', x => x.a], ['Contacts', x => x.k]].forEach(([lbl, f]) => {
+    [['Visites (brut)', x => x.v], ['Vers l’application', x => x.a], ['Contacts', x => x.k]].forEach(([lbl, f]) => {
       const tr = h('tr'), th = h('th', '', lbl); th.scope = 'row'; tr.appendChild(th);
       const vals = data.map(f);
       data.forEach((x, i) => tr.appendChild(h('td', vals[i] > vals[1 - i] ? 'mieux' : '', fr(vals[i]))));
       tb.appendChild(tr);
     });
     t.appendChild(tb); c.appendChild(t);
-    const np = passages('auto', ds) + passages('cm', ds), totAll = sum(ds.map(d => perDay('all')[d] || 0));
-    if (np) c.appendChild(h('p', 'note', fr(np) + ' visiteur' + (np > 1 ? 's ont' : ' a') + ' vu les deux : ils comptent une seule fois dans le total de ' + fr(totAll) + '.'));
+    const np = passages('auto', ds) + passages('cm', ds), totAll = sum(ds.map(d => perDay('all')[d] || 0)), totBrut = data[0].v + data[1].v;
+    if (np) {
+      c.appendChild(h('p', 'note', fr(np) + ' visiteur' + (np > 1 ? 's ont' : ' a') + ' vu les deux : total net dédupliqué de ' + fr(totAll) + ' (somme brute : ' + fr(totBrut) + ').'));
+    } else {
+      c.appendChild(h('p', 'note', 'Total net dédupliqué : ' + fr(totAll) + ' visite' + (totAll > 1 ? 's' : '') + '.'));
+    }
   }
 
   function quandCarte(ds) {
@@ -889,7 +971,7 @@
     (D.hits || []).forEach(x => {
       const g = !x.event && match(x.path || '', site) ? 1 : x.event && site === 'all' && versSite(x.path) ? -1 : 0;
       if (!g) return;
-      (x.stats || []).forEach(d => {
+      statsValides(x).forEach(d => {
         if (!set.has(d.day)) return;
         const w = (new Date(d.day + 'T00:00:00Z').getUTCDay() + 6) % 7;
         j[w] += g * (d.daily || 0);
@@ -966,12 +1048,18 @@
     const V = videos();
     if (!V.length) {
       c.appendChild(h('h2', 'grand', 'Aucune vidéo suivie'));
+      if (!videosPeriode) {
+        c.appendChild(h('p', 'note', 'Certaines références sur ' + range + ' jours ne sont pas disponibles : les données de 90 jours ne sont pas mélangées dans cette vue.'));
+      }
       c.appendChild(h('p', 'empty', 'Crée un lien juste en dessous et place-le dans ta bio ou ta description pour mesurer chaque vidéo.'));
       return;
     }
     const top = V[0];
     c.appendChild(h('h2', 'grand', '« ' + top.titre + ' » marche le mieux.'));
     c.appendChild(h('p', 'sous-t', top.c > 0 ? 'Fais une suite : c’est la vidéo qui amène le plus de contacts.' : 'C’est ta vidéo la plus visitée sur la période.'));
+    if (!videosPeriode) {
+      c.appendChild(h('p', 'note', 'Certaines références sur ' + range + ' jours ne sont pas disponibles : les données de 90 jours ne sont pas mélangées dans cette vue.'));
+    }
 
     const mx = Math.max(1, ...V.map(x => x.v));
     const ol = h('ol', 'vliste');
@@ -1246,24 +1334,143 @@
     b.tabIndex = actif ? 0 : -1;
   });
   TABS.forEach(t => { $('#panel-' + t).hidden = t !== onglet; });
+  if (INIT_FALLBACK) {
+    MAJ_ERR = 'fallback_fresh';
+    majActuMsg('Source principale indisponible : copie locale affichée (peut être ancienne).');
+  }
   draw(false);
 
   /* ---------- Actualisation (auto silencieuse toutes les 3 min) ---------- */
   let dernier = Date.now(), occupe = false;
+  const estPlusAncien = (cand, ref) => {
+    const tc = parseTimestampMs(cand && cand.updated), tr = parseTimestampMs(ref && ref.updated);
+    return Number.isFinite(tc) && Number.isFinite(tr) && tc < tr;
+  };
+  const memeDate = (cand, ref) => {
+    const tc = parseTimestampMs(cand && cand.updated), tr = parseTimestampMs(ref && ref.updated);
+    return Number.isFinite(tc) && Number.isFinite(tr) && tc === tr;
+  };
+  const estConflitTimestamp = (cand, ref) => memeDate(cand, ref) && canonJson(cand) !== canonJson(ref);
   async function actualiser(auto = false) {
     if (occupe) return;
     occupe = true; dernier = Date.now();
     const bt = $('#actu'); bt.classList.add('tourne');
     if (!auto) $('#maj').textContent = 'Lecture…';
     try {
-      const E = await brut();
-      if (E && E.ct && E.ct !== CT && PW) {
-        const d = await dechiffrer(E, PW); CT = E.ct;
-        if (d && d.updated) { D = d; draw(auto); } else entete();
-      } else if (E && !E.ct && E.updated && E.updated !== D.updated) {
-        D = E; draw(auto);
-      } else entete();
-    } catch (e) { entete(); }
+      const res = await brutDetail();
+      if (!res.ok) {
+        MAJ_ERR = 'network';
+        majActuMsg('Actualisation impossible (erreur réseau). Les chiffres récents affichés sont conservés.');
+        entete();
+      } else {
+        const E = res.data;
+        const estFallback = !!(res.primaryFailed && res.source === 'local');
+        if (VERROUILLE && (!E || !E.ct)) {
+          MAJ_ERR = 'unencrypted';
+          majActuMsg('Actualisation refusée : le fichier reçu n’est pas chiffré. Les chiffres précédents sont conservés.');
+          entete();
+        } else if (E && E.ct) {
+          if (E.ct === CT) {
+            if (!memeMeta(E, META)) {
+              MAJ_ERR = 'crypto_meta';
+              majActuMsg(estFallback
+                ? 'Source principale indisponible ; métadonnées cryptographiques modifiées (salt, iv ou iter) pour le même contenu chiffré. Les chiffres affichés sont conservés.'
+                : 'Conflit détecté : métadonnées cryptographiques modifiées (salt, iv ou iter) pour le même contenu chiffré. Les chiffres affichés sont conservés.');
+            } else if (estFallback) {
+              MAJ_ERR = 'fallback_fresh';
+              majActuMsg('Source principale indisponible : copie locale utilisée (aucune donnée plus récente).');
+            } else {
+              MAJ_ERR = null; majActuMsg('');
+            }
+            entete();
+          } else if (!PW) {
+            MAJ_ERR = estFallback ? 'network' : 'decrypt';
+            majActuMsg(estFallback
+              ? 'Source principale indisponible ; la copie locale n’a pas pu être ouverte. Les chiffres récents affichés sont conservés.'
+              : 'Impossible de déchiffrer les nouvelles données : recharge la page pour saisir la phrase secrète.');
+            entete();
+          } else {
+            let d;
+            try {
+              d = await dechiffrer(E, PW);
+            } catch (err) {
+              if (estFallback) {
+                MAJ_ERR = 'network';
+                majActuMsg('Source principale indisponible ; la copie locale n’a pas pu être déchiffrée. Les chiffres récents affichés sont conservés.');
+              } else {
+                MAJ_ERR = 'decrypt';
+                majActuMsg('Échec du déchiffrement des nouvelles données (la phrase secrète a peut-être changé). Recharge la page pour saisir la nouvelle phrase.');
+              }
+              entete();
+              setTimeout(() => bt.classList.remove('tourne'), 450);
+              occupe = false;
+              return;
+            }
+            if (!estComplet(d)) {
+              MAJ_ERR = 'incomplete';
+              majActuMsg(estFallback
+                ? 'Données incomplètes : source principale indisponible et copie locale invalide. Les chiffres précédents sont conservés.'
+                : 'Données incomplètes : fichier déchiffré invalide. Les chiffres précédents sont conservés.');
+              entete();
+            } else if (estPlusAncien(d, D)) {
+              MAJ_ERR = 'fallback_old';
+              majActuMsg(estFallback
+                ? 'Source principale indisponible ; copie locale plus ancienne ignorée. Les chiffres récents affichés sont conservés.'
+                : 'Actualisation ignorée : les données reçues sont plus anciennes que les chiffres affichés.');
+              entete();
+            } else if (estConflitTimestamp(d, D)) {
+              MAJ_ERR = 'conflict';
+              majActuMsg(estFallback
+                ? 'Source principale indisponible ; conflit détecté (même horodatage, contenus différents). Les chiffres affichés sont conservés.'
+                : 'Conflit détecté : deux versions ont le même horodatage mais des contenus différents. Les chiffres affichés sont conservés.');
+              entete();
+            } else if (estFallback) {
+              const mem = memeDate(d, D);
+              CT = E.ct; META = envMeta(E); D = d; MAJ_ERR = 'fallback_fresh';
+              majActuMsg(mem
+                ? 'Source principale indisponible : copie locale utilisée (aucune donnée plus récente).'
+                : 'Source principale indisponible : copie locale plus récente affichée.');
+              draw(auto);
+            } else {
+              CT = E.ct; META = envMeta(E); D = d; MAJ_ERR = null; majActuMsg(''); draw(auto);
+            }
+          }
+        } else if (!VERROUILLE && E) {
+          if (!estComplet(E)) {
+            MAJ_ERR = 'incomplete';
+            majActuMsg('Données incomplètes : les chiffres précédents sont conservés.');
+            entete();
+          } else if (estPlusAncien(E, D)) {
+            MAJ_ERR = 'fallback_old';
+            majActuMsg(estFallback
+              ? 'Source principale indisponible ; copie locale plus ancienne ignorée. Les chiffres récents affichés sont conservés.'
+              : 'Actualisation ignorée : les données reçues sont plus anciennes que les chiffres affichés.');
+            entete();
+          } else if (estConflitTimestamp(E, D)) {
+            MAJ_ERR = 'conflict';
+            majActuMsg(estFallback
+              ? 'Source principale indisponible ; conflit détecté (même horodatage, contenus différents). Les chiffres affichés sont conservés.'
+              : 'Conflit détecté : deux versions ont le même horodatage mais des contenus différents. Les chiffres affichés sont conservés.');
+            entete();
+          } else if (estFallback) {
+            const mem = memeDate(E, D);
+            D = E; MAJ_ERR = 'fallback_fresh';
+            majActuMsg(mem
+              ? 'Source principale indisponible : copie locale utilisée (aucune donnée plus récente).'
+              : 'Source principale indisponible : copie locale plus récente affichée.');
+            draw(auto);
+          } else {
+            D = E; MAJ_ERR = null; majActuMsg(''); draw(auto);
+          }
+        } else {
+          MAJ_ERR = null; majActuMsg(''); entete();
+        }
+      }
+    } catch (e) {
+      MAJ_ERR = 'network';
+      majActuMsg('Actualisation impossible (erreur réseau). Les chiffres récents affichés sont conservés.');
+      entete();
+    }
     setTimeout(() => bt.classList.remove('tourne'), 450);
     occupe = false;
   }
