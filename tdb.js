@@ -70,7 +70,35 @@
     m.textContent = txt || '';
     m.hidden = !txt;
   }
-  const estComplet = d => !!(d && d.updated && Array.isArray(d.hits));
+  const estDateIsoValide = s => {
+    if (typeof s !== 'string') return false;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return false;
+    const y = +m[1], mo = +m[2], da = +m[3];
+    const dt = new Date(Date.UTC(y, mo - 1, da));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === da;
+  };
+  const parseTimestampMs = s => {
+    if (typeof s !== 'string') return NaN;
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.exec(s.trim());
+    if (!m) return NaN;
+    const y = +m[1], mo = +m[2], da = +m[3];
+    const dt = new Date(Date.UTC(y, mo - 1, da));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== da) return NaN;
+    if (m[4] !== undefined && (+m[4] > 23 || +m[5] > 59 || (m[6] !== undefined && +m[6] > 59))) return NaN;
+    const ms = Date.parse(s.trim());
+    return Number.isFinite(ms) ? ms : NaN;
+  };
+  const estTimestampValide = s => Number.isFinite(parseTimestampMs(s));
+  const statsValides = x => (Array.isArray(x && x.stats) ? x.stats : []).filter(d => d && estDateIsoValide(d.day));
+  const canonJson = v => {
+    if (Array.isArray(v)) return '[' + v.map(canonJson).join(',') + ']';
+    if (v && typeof v === 'object') {
+      return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonJson(v[k])).join(',') + '}';
+    }
+    return JSON.stringify(v);
+  };
+  const estComplet = d => !!(d && estTimestampValide(d.updated) && Array.isArray(d.hits));
   const brutDetail = async () => {
     let primaryFailed = false;
     try {
@@ -169,14 +197,14 @@
     const m = {};
     (D.hits || []).forEach(x => {
       if (x.event || !match(x.path || '', s)) return;
-      (x.stats || []).forEach(d => { m[d.day] = (m[d.day] || 0) + (d.daily || 0); });
+      statsValides(x).forEach(d => { m[d.day] = (m[d.day] || 0) + (d.daily || 0); });
     });
     return m;
   }
   function arrivees(s) {
     const m = {};
     (D.hits || []).forEach(x => {
-      if (x.event && versSite(x.path) === s) (x.stats || []).forEach(d => { m[d.day] = (m[d.day] || 0) + (d.daily || 0); });
+      if (x.event && versSite(x.path) === s) statsValides(x).forEach(d => { m[d.day] = (m[d.day] || 0) + (d.daily || 0); });
     });
     return m;
   }
@@ -195,7 +223,7 @@
     const set = new Set(ds), c = { wa: 0, tel: 0, mail: 0 };
     (D.hits || []).forEach(x => {
       const t = x.event && match(x.path || '', s) && typeContact(x.path);
-      if (t) (x.stats || []).forEach(d => { if (set.has(d.day)) c[t] += d.daily || 0; });
+      if (t) statsValides(x).forEach(d => { if (set.has(d.day)) c[t] += d.daily || 0; });
     });
     c.n = c.wa + c.tel + c.mail;
     return c;
@@ -205,7 +233,7 @@
     let n = 0, nt = 0;
     (D.hits || []).forEach(x => {
       if (x.event && match(x.path || '', s) && /-appli$/i.test(x.path || '')) {
-        (x.stats || []).forEach(d => {
+        statsValides(x).forEach(d => {
           if (set.has(d.day)) { n += d.daily || 0; if (d.day > DEB_APPLI) nt += d.daily || 0; }
         });
       }
@@ -383,6 +411,7 @@
     const pref = MAJ_ERR === 'network' ? 'Hors ligne : '
       : MAJ_ERR === 'fallback_old' ? 'Source indisponible : '
       : MAJ_ERR === 'fallback_fresh' ? 'Copie locale : '
+      : MAJ_ERR === 'conflict' ? 'Conflit : '
       : MAJ_ERR === 'decrypt' ? 'Clé modifiée : '
       : MAJ_ERR === 'incomplete' ? 'Données incomplètes : '
       : MAJ_ERR === 'unencrypted' ? 'Refusé (non chiffré) : '
@@ -391,6 +420,7 @@
     const detail = MAJ_ERR === 'network' ? ' · actualisation impossible (réseau)'
       : MAJ_ERR === 'fallback_old' ? ' · source principale indisponible (copie locale ancienne ignorée)'
       : MAJ_ERR === 'fallback_fresh' ? ' · source principale indisponible (copie locale utilisée)'
+      : MAJ_ERR === 'conflict' ? ' · conflit de version (même horodatage, contenus différents)'
       : MAJ_ERR === 'decrypt' ? ' · échec du déchiffrement (recharge la page)'
       : MAJ_ERR === 'incomplete' ? ' · Données incomplètes'
       : MAJ_ERR === 'unencrypted' ? ' · fichier non chiffré refusé' : '';
@@ -835,7 +865,7 @@
     const mois = iso(now).slice(0, 7), joursMois = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate(), jr = now.getUTCDate();
     const resteJ = Math.max(1, joursMois - jr + 1);
     const pm = perDay('all'); let vis = 0; for (const d in pm) if (d.startsWith(mois)) vis += pm[d];
-    let con = 0; (D.hits || []).forEach(x => { if (x.event && typeContact(x.path)) (x.stats || []).forEach(d => { if (String(d.day).startsWith(mois)) con += d.daily || 0; }); });
+    let con = 0; (D.hits || []).forEach(x => { if (x.event && typeContact(x.path)) statsValides(x).forEach(d => { if (String(d.day).startsWith(mois)) con += d.daily || 0; }); });
     const liste = h('div', 'obj-liste');
     [[vis, OBJ.visites_par_mois, 'visites', 'green', true], [con, OBJ.contacts_par_mois, 'contacts', 'navy', false]].forEach(([v, o, lbl, col, avecReflet], idx) => {
       if (!o) return;
@@ -937,7 +967,7 @@
     (D.hits || []).forEach(x => {
       const g = !x.event && match(x.path || '', site) ? 1 : x.event && site === 'all' && versSite(x.path) ? -1 : 0;
       if (!g) return;
-      (x.stats || []).forEach(d => {
+      statsValides(x).forEach(d => {
         if (!set.has(d.day)) return;
         const w = (new Date(d.day + 'T00:00:00Z').getUTCDay() + 6) % 7;
         j[w] += g * (d.daily || 0);
@@ -1309,13 +1339,14 @@
   /* ---------- Actualisation (auto silencieuse toutes les 3 min) ---------- */
   let dernier = Date.now(), occupe = false;
   const estPlusAncien = (cand, ref) => {
-    const tc = Date.parse(cand && cand.updated), tr = Date.parse(ref && ref.updated);
+    const tc = parseTimestampMs(cand && cand.updated), tr = parseTimestampMs(ref && ref.updated);
     return Number.isFinite(tc) && Number.isFinite(tr) && tc < tr;
   };
   const memeDate = (cand, ref) => {
-    const tc = Date.parse(cand && cand.updated), tr = Date.parse(ref && ref.updated);
+    const tc = parseTimestampMs(cand && cand.updated), tr = parseTimestampMs(ref && ref.updated);
     return Number.isFinite(tc) && Number.isFinite(tr) && tc === tr;
   };
+  const estConflitTimestamp = (cand, ref) => memeDate(cand, ref) && canonJson(cand) !== canonJson(ref);
   async function actualiser(auto = false) {
     if (occupe) return;
     occupe = true; dernier = Date.now();
@@ -1378,6 +1409,12 @@
                 ? 'Source principale indisponible ; copie locale plus ancienne ignorée. Les chiffres récents affichés sont conservés.'
                 : 'Actualisation ignorée : les données reçues sont plus anciennes que les chiffres affichés.');
               entete();
+            } else if (estConflitTimestamp(d, D)) {
+              MAJ_ERR = 'conflict';
+              majActuMsg(estFallback
+                ? 'Source principale indisponible ; conflit détecté (même horodatage, contenus différents). Les chiffres affichés sont conservés.'
+                : 'Conflit détecté : deux versions ont le même horodatage mais des contenus différents. Les chiffres affichés sont conservés.');
+              entete();
             } else if (estFallback) {
               const mem = memeDate(d, D);
               CT = E.ct; D = d; MAJ_ERR = 'fallback_fresh';
@@ -1400,9 +1437,18 @@
               ? 'Source principale indisponible ; copie locale plus ancienne ignorée. Les chiffres récents affichés sont conservés.'
               : 'Actualisation ignorée : les données reçues sont plus anciennes que les chiffres affichés.');
             entete();
+          } else if (estConflitTimestamp(E, D)) {
+            MAJ_ERR = 'conflict';
+            majActuMsg(estFallback
+              ? 'Source principale indisponible ; conflit détecté (même horodatage, contenus différents). Les chiffres affichés sont conservés.'
+              : 'Conflit détecté : deux versions ont le même horodatage mais des contenus différents. Les chiffres affichés sont conservés.');
+            entete();
           } else if (estFallback) {
+            const mem = memeDate(E, D);
             D = E; MAJ_ERR = 'fallback_fresh';
-            majActuMsg('Source principale indisponible : copie locale plus récente affichée.');
+            majActuMsg(mem
+              ? 'Source principale indisponible : copie locale utilisée (aucune donnée plus récente).'
+              : 'Source principale indisponible : copie locale plus récente affichée.');
             draw(auto);
           } else {
             D = E; MAJ_ERR = null; majActuMsg(''); draw(auto);

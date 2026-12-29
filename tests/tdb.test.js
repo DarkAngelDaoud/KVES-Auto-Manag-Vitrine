@@ -101,6 +101,20 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
   const fMissingCross = makeFixture({ todayAuto: 10, todayCm: 10, todayCross: 5, crossHasRefs7: false, updatedOffsetMs: -60000 });
   const fNewer = makeFixture({ todayAuto: 30, todayCm: 20, todayCross: 5, crossHasRefs7: true, updatedOffsetMs: 60000 });
   const fIncomplete = { updated: new Date(Date.now() + 120000).toISOString() }; // hits manquant
+  const fInvalidUpdated = makeFixture({ todayAuto: 70, todayCm: 30, todayCross: 0, crossHasRefs7: true });
+  fInvalidUpdated.updated = '2026-02-30T12:00:00Z';
+  const fConflict = makeFixture({ todayAuto: 80, todayCm: 20, todayCross: 5, crossHasRefs7: true });
+  fConflict.updated = f1.updated; // même timestamp, contenus différents
+  const fSameReordered = { hits: f1.hits.map(x => ({ ...x })), total: f1.total, from: f1.from, updated: f1.updated };
+  const fInvalidDays = makeFixture({ todayAuto: 11, todayCm: 10, todayCross: 5, crossHasRefs7: true, updatedOffsetMs: 30000 });
+  fInvalidDays.hits[0].stats.push(
+    { day: '2026-02-30', daily: 500, hourly: [] },
+    { day: 'pas-une-date', daily: 400, hourly: [] },
+    { day: '2026-13-01', daily: 300, hourly: [] },
+    { day: '', daily: 200, hourly: [] },
+    { day: null, daily: 100, hourly: [] }
+  );
+  fInvalidDays.hits[3].stats.push({ day: '2026-02-30', daily: 99, hourly: [] });
 
   const enc1 = encryptStats(f1, TEST_PW);
   const encOlderSame = encryptStats(fOlder, TEST_PW);
@@ -109,9 +123,13 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
   const encRotated = encryptStats(fNewer, OTHER_PW);
   const encNewer = encryptStats(fNewer, TEST_PW);
   const encIncomplete = encryptStats(fIncomplete, TEST_PW);
+  const encInvalidUpdated = encryptStats(fInvalidUpdated, TEST_PW);
+  const encConflict = encryptStats(fConflict, TEST_PW);
+  const encSameReordered = encryptStats(fSameReordered, TEST_PW);
+  const encInvalidDays = encryptStats(fInvalidDays, TEST_PW);
 
-  let primaryMode = 'ok-enc1'; // 'ok-enc1' | '503' | 'ok-plain' | 'ok-rotated' | 'ok-incomplete' | 'ok-newer' | 'ok-missingCross'
-  let localMode = 'none';      // 'none' | 'error' | 'older-same' | 'older-other' | 'newer' | 'plain' | 'incomplete'
+  let primaryMode = 'ok-enc1';
+  let localMode = 'none';
 
   const srv = http.createServer((req, res) => {
     const u = decodeURIComponent(req.url.split('?')[0]);
@@ -121,6 +139,7 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       if (localMode === 'older-same') return res.end(JSON.stringify(encOlderSame));
       if (localMode === 'older-other') return res.end(JSON.stringify(encOlderOther));
+      if (localMode === 'conflict') return res.end(JSON.stringify(encConflict));
       if (localMode === 'newer') return res.end(JSON.stringify(encNewer));
       if (localMode === 'plain') return res.end(JSON.stringify(fNewer));
       if (localMode === 'incomplete') return res.end(JSON.stringify(encIncomplete));
@@ -152,6 +171,10 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
         'ok-plain': fNewer,
         'ok-rotated': encRotated,
         'ok-incomplete': encIncomplete,
+        'ok-invalidUpdated': encInvalidUpdated,
+        'ok-conflict': encConflict,
+        'ok-sameReordered': encSameReordered,
+        'ok-invalidDays': encInvalidDays,
         'ok-newer': encNewer,
         'ok-missingCross': encMissingCross
       };
@@ -290,6 +313,47 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
     T('KS-3 : principale OK + autre phrase -> Clé modifiée sans exposer de phrase secrète',
       /Clé modifiée/i.test(majRot) && !msgRot.includes(TEST_PW) && !msgRot.includes(OTHER_PW) &&
       /15\s+visite/.test(await pg.textContent('#hero .hero-desc')), { majRot, msgRot });
+
+    // Dates invalides : updated calendaire impossible (2026-02-30) -> refusé « Données incomplètes »
+    primaryMode = 'ok-invalidUpdated'; localMode = 'none';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => /Données incomplètes/.test(document.querySelector('#actu-msg').textContent));
+    const majInvU = await pg.textContent('#maj');
+    T('Dates : updated invalide (2026-02-30) refusé avec « Données incomplètes » et 15 visites conservées',
+      /Données incomplètes/.test(majInvU) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')), majInvU);
+
+    // Conflit timestamp égal + contenus différents (source principale OK)
+    primaryMode = 'ok-conflict'; localMode = 'none';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => /Conflit détecté/i.test(document.querySelector('#actu-msg').textContent));
+    const majConf = await pg.textContent('#maj');
+    T('Conflit : même timestamp et contenus différents (principale) -> état Conflit et 15 visites conservées',
+      /^Conflit\s*:/.test(majConf) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')), majConf);
+
+    // Conflit timestamp égal + contenus différents (copie locale de repli, principale 503)
+    primaryMode = '503'; localMode = 'conflict';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => /Source principale indisponible ; conflit détecté/i.test(document.querySelector('#actu-msg').textContent));
+    T('Conflit : même timestamp et contenus différents (repli local) -> signalé et 15 visites conservées',
+      /^Conflit\s*:/.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
+
+    // Même timestamp + contenu canonique identique (clés réordonnées, nouveau chiffré) -> aucun faux conflit
+    primaryMode = 'ok-sameReordered'; localMode = 'none';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => document.querySelector('#actu-msg').hidden);
+    T('Conflit : même timestamp et contenu identique (clés réordonnées) -> aucun faux conflit',
+      !/Conflit/i.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
+
+    // Dates invalides dans x.stats -> ignorées de tous les calculs (pas de NaN, totaux exacts : 11+10-5 = 16)
+    primaryMode = 'ok-invalidDays'; localMode = 'none';
+    await pg.click('#actu');
+    await pg.waitForFunction(() => document.querySelector('#actu-msg').hidden && /16\s+visite/.test(document.querySelector('#hero .hero-desc').textContent));
+    const invDaysHero = await pg.textContent('#hero .hero-desc');
+    const invDaysObj = await pg.textContent('#objectif');
+    const invDaysQuand = await pg.textContent('#quand');
+    T('Dates : entrées x.stats invalides (2026-02-30, pas-une-date, 2026-13-01, vide, null) exclues des calculs',
+      /16\s+visite/.test(invDaysHero) && !/NaN/.test(invDaysHero + invDaysObj + invDaysQuand) &&
+      !/516|416|316|1\s*516|103/.test(invDaysHero), { invDaysHero, invDaysObj });
 
     // KS-3 (7) : source principale 503 + copie locale PLUS RÉCENTE -> affichée avec avertissement explicite
     primaryMode = '503'; localMode = 'newer';
