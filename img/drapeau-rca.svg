@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 60" width="90" height="60" role="img" aria-label="République centrafricaine">
+  <rect width="90" height="15" y="0" fill="#003082"/>
+  <rect width="90" height="15" y="15" fill="#FFFFFF"/>
+  <rect width="90" height="15" y="30" fill="#289728"/>
+  <rect width="90" height="15" y="45" fill="#FFCE00"/>
+  <rect width="15" height="60" x="37.5" y="0" fill="#D21034"/>
+  <polygon points="15.00,1.70 16.30,5.71 20.52,5.71 17.11,8.18 18.41,12.19 15.00,9.72 11.59,12.19 12.89,8.18 9.48,5.71 13.70,5.71" fill="#FFCE00"/>
+</svg>
