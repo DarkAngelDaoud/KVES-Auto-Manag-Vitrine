@@ -246,3 +246,8 @@ html{scroll-padding-top:16px}body{overflow-x:clip}
 .vers{display:table;margin:14px 0 0;padding:12px 22px;border:2px solid currentColor;border-radius:14px;color:#fff;font-size:16px;font-weight:700;text-decoration:none}
 :root[data-fete] .hero .vers{color:var(--ffg)}
 @media (max-width:799px){.vers{margin-inline:auto}}
+
+/* Drapeau RCA (Option A) : discret en haut à droite physique, sans chevauchement */
+.hero{position:relative}
+.drapeau-rca{position:absolute;top:12px;right:12px;left:auto;z-index:2;box-sizing:content-box;display:block;width:27px;height:18px;border-radius:3px;border:1.5px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.18);pointer-events:none}
+@media (max-width:799px){.drapeau-rca{top:10px;right:10px;width:24px;height:16px}}
