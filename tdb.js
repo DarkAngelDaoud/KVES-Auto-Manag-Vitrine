@@ -125,7 +125,7 @@
       ? "Impossible de charger les statistiques (erreur réseau). Réessaie dans un moment."
       : D && typeof D === 'object' && ('updated' in D || 'hits' in D || VERROUILLE)
         ? "Données incomplètes : impossible d'afficher les statistiques."
-        : "En attente de la première mise à jour automatique (lance le workflow « Mise à jour des statistiques » dans l'onglet Actions de GitHub).";
+        : "En attente de la première mise à jour automatique.";
     return;
   }
 
@@ -423,8 +423,8 @@
     const detail = MAJ_ERR === 'network' ? ' · actualisation impossible (réseau)'
       : MAJ_ERR === 'fallback_old' ? ' · source principale indisponible (copie locale ancienne ignorée)'
       : MAJ_ERR === 'fallback_fresh' ? ' · source principale indisponible (copie locale utilisée)'
-      : MAJ_ERR === 'conflict' ? ' · conflit de version (même horodatage, contenus différents)'
-      : MAJ_ERR === 'crypto_meta' ? ' · métadonnées cryptographiques modifiées (salt, iv ou iter)'
+      : MAJ_ERR === 'conflict' ? ' · deux versions des chiffres portent la même date'
+      : MAJ_ERR === 'crypto_meta' ? ' · le fichier des chiffres a changé de façon inattendue'
       : MAJ_ERR === 'decrypt' ? ' · échec du déchiffrement (recharge la page)'
       : MAJ_ERR === 'incomplete' ? ' · Données incomplètes'
       : MAJ_ERR === 'unencrypted' ? ' · fichier non chiffré refusé' : '';
@@ -438,7 +438,7 @@
   function telechargerCsv() {
     const ds = days(range), a = perDay('auto'), c = perDay('cm'), totNet = perDay('all');
     const L = [...ds].reverse().map(d => ({ d, a: a[d] || 0, c: c[d] || 0, n: totNet[d] || 0, k: contacts('all', [d]).n, p: d < DEB_APPLI ? '' : appli('all', [d]).n }));
-    const txt = '\ufeffJour;Auto-Manag (brut);Coach-Mass (brut);Total net;Contacts;Vers application\r\n' + L.map(x => [x.d, x.a, x.c, x.n, x.k, x.p].join(';')).join('\r\n') + '\r\n';
+    const txt = '\ufeffJour;Auto-Manag (brut);Coach-Mass (brut);Total net;Contacts;Vers l’application\r\n' + L.map(x => [x.d, x.a, x.c, x.n, x.k, x.p].join(';')).join('\r\n') + '\r\n';
     const u = URL.createObjectURL(new Blob([txt], { type: 'text/csv' })), l = document.createElement('a');
     l.href = u;
     l.download = 'kves-statistiques-' + iso(new Date()) + (matchMedia('(pointer: coarse)').matches ? '-M' : '-O') + '.csv';
@@ -542,7 +542,8 @@
     act.appendChild(h('p', 'hero-lbl', 'À faire maintenant'));
     let conseil = 'Crée un lien propre pour ta prochaine vidéo afin de suivre ce qu’elle t’apporte.';
     if (tot >= PEU && ap.taux != null && ap.taux < 20) {
-      conseil = 'Montre le bouton « Ouvrir l’application » dans ta prochaine vidéo : ' + frd(ap.taux, 0) + ' visiteurs sur 100 seulement l’utilisent.';
+      const _tArr = Math.round(ap.taux);
+      conseil = 'Montre le bouton « Ouvrir l’application » dans ta prochaine vidéo : ' + (ap.taux === 0 ? 'personne ne l’utilise encore.' : _tArr === 0 ? 'moins de 1 visiteur sur 100 l’utilise.' : _tArr === 1 ? '1 visiteur sur 100 seulement l’utilise.' : frd(ap.taux, 0) + ' visiteurs sur 100 seulement l’utilisent.');
     } else if (tot >= PEU && ct.n === 0) {
       conseil = 'Termine ta prochaine publication par une invitation claire à t’écrire.';
     } else if (tot >= PEU) {
@@ -853,7 +854,7 @@
     c.replaceChildren();
     const now = new Date(), moisNom = now.toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
     const tete = h('div', 'tete');
-    tete.appendChild(h('h2', '', 'Objectif de ' + moisNom));
+    tete.appendChild(h('h2', '', (/^[aeiouyéèêàîôù]/i.test(moisNom) ? 'Objectif d’' : 'Objectif de ') + moisNom));
     if (!EDIT && OBJ && (OBJ.visites_par_mois || OBJ.contacts_par_mois)) {
       const mod = h('button', 'lien-btn', 'Modifier'); mod.type = 'button';
       mod.onclick = () => { EDIT = true; objectifCarte(false); };
@@ -902,7 +903,7 @@
     const maxContacts = Math.max(0, ...rows.map(x => x.c));
     const aussiContacts = !!(best && best.c > 0 && best.c >= maxContacts);
     const incomplet = !refsPeriode || !contactsPeriode;
-    const perTxt = range + ' derniers jours' + (incomplet ? ' (données par canal incomplètes)' : '');
+    const perTxt = range + ' derniers jours' + (incomplet ? ', données par canal incomplètes' : '');
     c.appendChild(h('h2', 'grand', best ? 'Publie d’abord sur ' + best.nom + '.' : 'D’où viennent tes visiteurs ?'));
     c.appendChild(h('p', 'sous-t', best
       ? 'C’est le réseau qui t’amène le plus de visites' + (aussiContacts ? ' et de contacts' : '') + ' (' + perTxt + ').'
@@ -959,9 +960,9 @@
     t.appendChild(tb); c.appendChild(t);
     const np = passages('auto', ds) + passages('cm', ds), totAll = sum(ds.map(d => perDay('all')[d] || 0)), totBrut = data[0].v + data[1].v;
     if (np) {
-      c.appendChild(h('p', 'note', fr(np) + ' visiteur' + (np > 1 ? 's ont' : ' a') + ' vu les deux : total net dédupliqué de ' + fr(totAll) + ' (somme brute : ' + fr(totBrut) + ').'));
+      c.appendChild(h('p', 'note', fr(np) + ' visiteur' + (np > 1 ? 's ont' : ' a') + ' vu les deux : total sans compter deux fois la même personne : ' + fr(totAll) + ' (somme brute : ' + fr(totBrut) + ').'));
     } else {
-      c.appendChild(h('p', 'note', 'Total net dédupliqué : ' + fr(totAll) + ' visite' + (totAll > 1 ? 's' : '') + '.'));
+      c.appendChild(h('p', 'note', 'Total sans compter deux fois la même personne : ' + fr(totAll) + ' visite' + (totAll > 1 ? 's' : '') + '.'));
     }
   }
 
@@ -1374,8 +1375,8 @@
             if (!memeMeta(E, META)) {
               MAJ_ERR = 'crypto_meta';
               majActuMsg(estFallback
-                ? 'Source principale indisponible ; métadonnées cryptographiques modifiées (salt, iv ou iter) pour le même contenu chiffré. Les chiffres affichés sont conservés.'
-                : 'Conflit détecté : métadonnées cryptographiques modifiées (salt, iv ou iter) pour le même contenu chiffré. Les chiffres affichés sont conservés.');
+                ? 'Source principale indisponible ; le fichier des chiffres a changé de façon inattendue. Les chiffres affichés sont conservés.' /* crypto_meta: salt/iv/iter modifiés */
+                : 'Le fichier des chiffres a changé de façon inattendue. Les chiffres affichés sont conservés.' /* crypto_meta: salt/iv/iter modifiés */);
             } else if (estFallback) {
               MAJ_ERR = 'fallback_fresh';
               majActuMsg('Source principale indisponible : copie locale utilisée (aucune donnée plus récente).');
@@ -1421,8 +1422,8 @@
             } else if (estConflitTimestamp(d, D)) {
               MAJ_ERR = 'conflict';
               majActuMsg(estFallback
-                ? 'Source principale indisponible ; conflit détecté (même horodatage, contenus différents). Les chiffres affichés sont conservés.'
-                : 'Conflit détecté : deux versions ont le même horodatage mais des contenus différents. Les chiffres affichés sont conservés.');
+                ? 'Source principale indisponible ; deux versions des chiffres portent la même date. Les chiffres affichés sont conservés.' /* conflict: même horodatage */
+                : 'Deux versions des chiffres portent la même date. Les chiffres affichés sont conservés.' /* conflict: même horodatage */);
               entete();
             } else if (estFallback) {
               const mem = memeDate(d, D);
@@ -1449,8 +1450,8 @@
           } else if (estConflitTimestamp(E, D)) {
             MAJ_ERR = 'conflict';
             majActuMsg(estFallback
-              ? 'Source principale indisponible ; conflit détecté (même horodatage, contenus différents). Les chiffres affichés sont conservés.'
-              : 'Conflit détecté : deux versions ont le même horodatage mais des contenus différents. Les chiffres affichés sont conservés.');
+              ? 'Source principale indisponible ; deux versions des chiffres portent la même date. Les chiffres affichés sont conservés.' /* conflict: même horodatage */
+              : 'Deux versions des chiffres portent la même date. Les chiffres affichés sont conservés.' /* conflict: même horodatage */);
             entete();
           } else if (estFallback) {
             const mem = memeDate(E, D);
