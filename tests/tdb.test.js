@@ -242,7 +242,7 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
       /90 jours ne sont pas mélangées/.test(prov7.text), prov7);
     T('KS-2 : ?ref=test-essai absent des sources', !/test-essai|test/i.test(prov7.rows.join(' ')), prov7.rows);
     T('KS-4 : compareCarte distingue brut (10 / 10) et total net dédupliqué (15)',
-      prov7.cmpRows.some(r => r === 'Visites (brut) 10 10') && /total net dédupliqué de 15/.test(prov7.cmpNote) &&
+      prov7.cmpRows.some(r => r === 'Visites (brut) 10 10') && /total sans compter deux fois la même personne : 15/.test(prov7.cmpNote) &&
       /somme brute : 20/.test(prov7.cmpNote), prov7);
 
     // KS-1 sur onglet Vidéos en vue 7 j
@@ -266,7 +266,7 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
     ]);
     const csvLines = fs.readFileSync(await dl.path(), 'utf8').replace(/^\ufeff/, '').trim().split(/\r?\n/);
     T('KS-4 : CSV contient Auto-Manag (brut);Coach-Mass (brut);Total net et ligne 10;10;15',
-      csvLines[0] === 'Jour;Auto-Manag (brut);Coach-Mass (brut);Total net;Contacts;Vers application' &&
+      csvLines[0] === 'Jour;Auto-Manag (brut);Coach-Mass (brut);Total net;Contacts;Vers l’application' &&
       csvLines[1] === `${d0};10;10;15;0;0`, csvLines.slice(0, 2));
 
     // Revenir sur Résumé pour la matrice complète KS-3
@@ -332,7 +332,7 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
     // Conflit timestamp égal + contenus différents (source principale OK)
     primaryMode = 'ok-conflict'; localMode = 'none';
     await pg.click('#actu');
-    await pg.waitForFunction(() => /Conflit détecté/i.test(document.querySelector('#actu-msg').textContent));
+    await pg.waitForFunction(() => /Deux versions des chiffres portent la même date/i.test(document.querySelector('#actu-msg').textContent));
     const majConf = await pg.textContent('#maj');
     T('Conflit : même timestamp et contenus différents (principale) -> état Conflit et 15 visites conservées',
       /^Conflit\s*:/.test(majConf) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')), majConf);
@@ -340,14 +340,14 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
     // Conflit timestamp égal + contenus différents (copie locale de repli, principale 503)
     primaryMode = '503'; localMode = 'conflict';
     await pg.click('#actu');
-    await pg.waitForFunction(() => /Source principale indisponible ; conflit détecté/i.test(document.querySelector('#actu-msg').textContent));
+    await pg.waitForFunction(() => /Source principale indisponible ; deux versions des chiffres portent la même date/i.test(document.querySelector('#actu-msg').textContent));
     T('Conflit : même timestamp et contenus différents (repli local) -> signalé et 15 visites conservées',
       /^Conflit\s*:/.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
 
     // E.ct === CT avec métadonnées cryptographiques modifiées (horodatage égal) : salt, iv, iter
     primaryMode = 'ok-saltChanged'; localMode = 'none';
     await pg.click('#actu');
-    await pg.waitForFunction(() => /métadonnées cryptographiques modifiées/i.test(document.querySelector('#actu-msg').textContent));
+    await pg.waitForFunction(() => /le fichier des chiffres a changé de façon inattendue/i.test(document.querySelector('#actu-msg').textContent));
     T('Crypto : E.ct === CT + salt modifié (horodatage égal) -> signalé et 15 visites conservées',
       /^Conflit\s*:/.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
 
@@ -357,7 +357,7 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
 
     primaryMode = 'ok-ivChanged'; localMode = 'none';
     await pg.click('#actu');
-    await pg.waitForFunction(() => /métadonnées cryptographiques modifiées/i.test(document.querySelector('#actu-msg').textContent));
+    await pg.waitForFunction(() => /le fichier des chiffres a changé de façon inattendue/i.test(document.querySelector('#actu-msg').textContent));
     T('Crypto : E.ct === CT + iv modifié (horodatage égal) -> signalé et 15 visites conservées',
       /^Conflit\s*:/.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
 
@@ -367,13 +367,13 @@ function makeFixture({ todayAuto = 10, todayCm = 10, todayCross = 5, crossHasRef
 
     primaryMode = 'ok-iterChanged'; localMode = 'none';
     await pg.click('#actu');
-    await pg.waitForFunction(() => /métadonnées cryptographiques modifiées/i.test(document.querySelector('#actu-msg').textContent));
+    await pg.waitForFunction(() => /le fichier des chiffres a changé de façon inattendue/i.test(document.querySelector('#actu-msg').textContent));
     T('Crypto : E.ct === CT + iter modifié (horodatage égal) -> signalé sans PBKDF2 et 15 visites conservées',
       /^Conflit\s*:/.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
 
     primaryMode = '503'; localMode = 'iter-changed';
     await pg.click('#actu');
-    await pg.waitForFunction(() => /Source principale indisponible ; métadonnées cryptographiques modifiées/i.test(document.querySelector('#actu-msg').textContent));
+    await pg.waitForFunction(() => /Source principale indisponible ; le fichier des chiffres a changé de façon inattendue/i.test(document.querySelector('#actu-msg').textContent));
     T('Crypto : E.ct === CT + iter modifié en repli local (principale 503) -> signalé et 15 visites conservées',
       /^Conflit\s*:/.test(await pg.textContent('#maj')) && /15\s+visite/.test(await pg.textContent('#hero .hero-desc')));
 
